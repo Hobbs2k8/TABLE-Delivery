@@ -11,7 +11,7 @@ import { driverMessage } from '../lib/drivers.js';
 import { num, plural } from '../lib/text.js';
 import { html, raw, mount, icons, copyText, openModal, toast } from './dom.js';
 import { printRoutes } from './print.js';
-import { sheetDate, buildingText } from './sheet.js';
+import { sheetDate, buildingText, checkinLink } from './sheet.js';
 import { pickDriver } from './week.js';
 import { openComplexSetup } from './complexSetup.js';
 import { openPinMap } from './pinMap.js';
@@ -112,7 +112,7 @@ export function renderRoutePanel(panel, app) {
     if ('close' in d) app.closePanel();
     else if ('print' in d) printRoutes([r]);
     else if ('copyMaps' in d) copyText(mapsText, r.links.length > 1 ? `Copied ${r.links.length} Maps links.` : 'Copied the Maps link.');
-    else if ('copyMsg' in d) copyText(driverMessage(r, driver, sheetDate(r)), `Copied the message${driver ? ` to ${driver.name.split(' ')[0]}` : ''}.`);
+    else if ('copyMsg' in d) copyText(driverMessage(r, driver, sheetDate(r), checkinLink(r)), `Copied the message${driver ? ` to ${driver.name.split(' ')[0]}` : ''}.`);
     else if (d.copyLink) copyText(d.copyLink, 'Copied the link.');
     else if (d.driver) pickDriver(t, r.id, app, rerender);
     else if (d.setup) {

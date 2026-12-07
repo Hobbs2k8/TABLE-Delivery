@@ -10,7 +10,9 @@ A free web app for TABLE's weekly food deliveries (Orange County, NC). The volun
 - a printable sheet per route (QR codes, numbered stops, apt + building labels, regular/special-diet bags, diet notes, language, checkboxes)
 - Google Maps links per route for texting drivers (no app to install)
 - **apartment building locating**: set up a complex once, and every household in it is routed to the right building every week
-- **driver check-in** (optional): a QR code per route opens a phone page where drivers tap Start, Delivered or Problem and can add a photo. Taps go to a Google Sheet in TABLE's own Google account, wait on the phone when there's no signal, and record real route times. Setup: [docs/CHECKIN-SETUP.md](docs/CHECKIN-SETUP.md)
+- **driver app**: a QR code (and a link in the copied driver message) puts the route on the driver's phone. It shows the stops on an aerial map with apartment buildings as one marker, hands the next stop to Google/Apple Maps for directions, and works with no signal. Guide: [docs/DRIVER-APP.md](docs/DRIVER-APP.md)
+- **driver check-in and delivery photos** (optional): drivers tap Delivered or Problem and photograph the bags at the door. Taps and photos go to a Google Sheet and Drive folder in TABLE's own Google account, wait on the phone when there's no signal, and record real route times. Setup: [docs/CHECKIN-SETUP.md](docs/CHECKIN-SETUP.md)
+- **telling families** (optional, opt-in): when a delivery is marked delivered with a photo and the household is on TABLE's own **Contacts** tab with a delivery-update preference, TABLE's Google account emails them the photo (free) or texts them (needs a paid Twilio account). Details and caveats: [docs/DRIVER-APP.md](docs/DRIVER-APP.md#telling-families-their-food-arrived)
 - **shared building pins** (with check-in on): every computer sees the same apartment setup
 - **address list** (opt-in): remembers every delivery door (street, town, unit; no names). Each week it flags new addresses for review, suggests the route where a new household adds the least driving (only when every stop involved has a real map point), and lets you pin a single apartment unit once for good
 
@@ -33,17 +35,20 @@ Family data (names, phones, unit numbers) must **never** leave the browser.
 | Map tile requests | NC OneMap, USGS, OpenStreetMap | `src/services/tiles.js` |
 | Household street addresses (street, town), **only** if the coordinator clicks “Find on the map” on the Make routes card and confirms | OpenStreetMap Nominatim | `src/services/geocode.js` (`findMany`) |
 | Saved complexes, house pins and the address list (street addresses, units, building/door pins, unit rules; no names), **only** when check-in is set up | TABLE's own Apps Script web app (TABLE's Google account) | `src/store/sync.js` |
-| From drivers' phones: each tap (route, stop #, street, unit, building, bags, time, optional photo and note; no names) | TABLE's own Apps Script web app | `src/driver/main.js` |
+| From drivers' phones: each tap (route, stop #, street, unit, building, bags, time, optional photo and note; no names) | TABLE's own Apps Script web app | `src/driver/sync.js` |
+| A delivery photo (JPEG, about 200 KB, location data removed) | TABLE's Apps Script, then TABLE's Drive folder, and by email to the household if they opted in on the Contacts tab | `src/driver/photo.js`, `src/driver/sync.js`, `apps-script/Code.gs` |
+| Households' email addresses and phone numbers | **Nowhere in this repo or the app.** Typed by TABLE staff into the Contacts tab of TABLE's own Google Sheet, read only by `apps-script/Code.gs` | `apps-script/Code.gs` |
+| Map tile requests from the driver app | NC OneMap, USGS, OpenStreetMap; the service worker caches them on the phone | `src/services/tiles.js`, `public/driver-sw.js` |
 
 Route making itself calls no outside service: drive times are estimated from distance. Ask TABLE before using the household lookup with real families; pinning households by hand (or a file with latitude/longitude) avoids it.
 
 The address list is stored in this browser (IndexedDB) once the coordinator clicks **Start the address list**: street, town, ZIP, unit, first/last week seen, reviewed yes/no, and a pin if someone dropped one. Never names, phones, notes or diet details.
 
-That's it. Only files in `src/services/`, `src/store/sync.js` and `src/driver/` may call `fetch` to another site. The uploaded file is parsed in the browser. The parsed week (households, diet notes, last names), drivers (names, phones) and assignments are saved in **this browser's localStorage** (`src/store/local.js`) so the app reopens where it was; they are never sent anywhere, and Settings → Clear all data removes them. Saved complexes/pins contain street addresses, building pins and unit *rules*, never names. Printed sheets carry no household names or phone numbers.
+That's it. Only files in `src/services/`, `src/store/sync.js` and `src/driver/` (plus the driver app's service worker, `public/driver-sw.js`, which only fetches the app's own files and map tiles) may call `fetch` to another site. A driver's GPS position is used on the phone and is never sent anywhere. The uploaded file is parsed in the browser. The parsed week (households, diet notes, last names), drivers (names, phones) and assignments are saved in **this browser's localStorage** (`src/store/local.js`) so the app reopens where it was; they are never sent anywhere, and Settings → Clear all data removes them. Saved complexes/pins contain street addresses, building pins and unit *rules*, never names. Printed sheets carry no household names or phone numbers.
 
 Driver links contain street addresses or building coordinates (never units or names). Google receives those when a driver opens the link, the same as typing the address into Maps.
 
-Check-in links carry the route's stops (number, street, unit, building, bags) in the URL's `#fragment`, which browsers never send to the web host. They also hold TABLE's web app URL and key, so treat printed sheets like the paper they replace.
+Driver app links carry the route's stops (number, street, unit, building, bags, a map point and a short building note) in the URL's `#fragment`, which browsers never send to the web host. With check-in set up they also hold TABLE's web app URL and key, so treat printed sheets like the paper they replace. Names, phones and delivery notes are never in a link. Because the key is printed, anyone holding a sheet could post to TABLE's Sheet; the script limits what that can do (fixed message text, JPEG only, one message per address per day, only opted-in households) and `newKey` cancels every printed sheet. See [docs/DRIVER-APP.md](docs/DRIVER-APP.md#a-trade-off-to-know-about).
 
 ## Setup
 
@@ -89,7 +94,9 @@ src/
     routes.js         stop order + grouping complex stops by building
     mapsLinks.js      Google Maps URLs, splitting long routes
     issues.js         map items listed under the top-bar warnings
-    checkin.js        check-in link (route packed into the #fragment), driver events
+    checkin.js        driver app link (route + map points packed into the #fragment; v1 and v2), driver events
+    geo.js            distance, bearing and "320 ft SW" text for the driver app
+    driverRoute.js    driver app logic: next stop, progress, grouping stops into map places, nearest place
     addressBook.js    the address list: door keys, new-this-week check, unit pins, best-route suggestion
   services/           the ONLY code that talks to the internet (see table above)
   store/
@@ -100,9 +107,12 @@ src/
                       columnsView.js (new file layouts), search.js, warnings.js, combobox.js (driver picker),
                       print.js + sheet.js (paper), fileLoad.js, map setup dialogs; dom.js has html`` (auto-escaping)
   styles/             tokens.css (colors, light/dark), app.css, print.css
-  driver/             driver.html: the check-in page (main.js) and its outbox (outbox.js, IndexedDB on the phone)
-apps-script/Code.gs   the Google Apps Script TABLE pastes into its own Sheet (check-ins, photos, shared pins)
-test/                 one test file per lib module + sampleWeek.test.js end-to-end; appsScript.test.js runs Code.gs against fake Google services
+  driver/             driver.html: the driver app. main.js (screens, router), mapView.js (Leaflet map), outbox.js (routes, taps
+                      and photos in IndexedDB on the phone), sync.js (sends the outbox), photo.js (shrinks photos), driver.css
+public/               driver.webmanifest, driver-sw.js (offline: app files and map tiles), driver-icon-*.png
+apps-script/Code.gs   the Google Apps Script TABLE pastes into its own Sheet (check-ins, photos, telling families, shared pins)
+test/                 one test file per lib module + sampleWeek.test.js end-to-end; appsScript.test.js and appsScriptNotify.test.js
+                      run Code.gs against fake Google services (test/helpers/fakeGoogle.js)
 sample-data/          fake data only. Never commit real family data (.gitignore helps)
 ```
 
@@ -172,4 +182,6 @@ Reads the file the way the app does and compares each named route sheet row by r
 - Moving a stop by hand: "Move to another route" under any stop in the route panel. It goes where it adds the least driving.
 - The 30-bag / 2-hour limit warnings apply to routes the app makes, not routes that come in the file.
 - Not ported yet from table-route-packets: "best stop order" for one route, the newly-active families list (welcome packets), and "plan a new family".
+- Driver app: only stops with a map point (a set-up building, a house pin, file coordinates, or a household lookup the coordinator chose) are on the map; the rest use the list and Directions. There is no in-app turn-by-turn. The screens are covered by throwaway browser scripts, not committed tests, and it has not been tried on real phones, cameras or GPS. iPhone Home Screen installs get separate storage from Safari, so the app does not suggest them.
+- Telling families: email is free but capped by Google (about 100 a day on a consumer account, 1,500 on Workspace); text needs Twilio, carrier registration and consent, and sends no photo. Consent is TABLE's job: nobody is messaged unless their Contacts row says so.
 - Later phases this design leaves room for: pull from Salesforce instead of the Excel macro, a dashboard of check-ins inside the app (today they are read in the Google Sheet), checking time estimates against the Started/Finished times drivers record.

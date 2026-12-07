@@ -80,6 +80,13 @@ describe('this week', () => {
     expect(driverMessage(r01a, pat, 'Tuesday, Nov 10')).toBe("Hi Pat, here's 01a-Sample for Tuesday, Nov 10: 3 stops, 7 bags.\nMap: https://maps/x");
     expect(driverMessage({ ...r01a, links: [{ label: 'Part 1', url: 'u1' }, { label: 'Part 2', url: 'u2' }] }, null)).toBe("Here's 01a-Sample for Tuesday: 3 stops, 7 bags.\nPart 1: u1\nPart 2: u2");
   });
+
+  it('driver message adds the driver app link when there is one', () => {
+    expect(driverMessage(r01a, pat, 'Tuesday, Nov 10', 'https://app/driver.html#abc')).toBe(
+      "Hi Pat, here's 01a-Sample for Tuesday, Nov 10: 3 stops, 7 bags.\nMap: https://maps/x\nDriver app (map, next stop, delivery photos): https://app/driver.html#abc",
+    );
+    expect(driverMessage(r01a, pat, 'Tuesday, Nov 10', '')).not.toMatch(/Driver app/);
+  });
 });
 
 describe('local storage module', () => {

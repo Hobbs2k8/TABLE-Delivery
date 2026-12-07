@@ -5,14 +5,18 @@
 // fragment to the web host (GitHub Pages), so the stop list only exists on
 // the driver's phone and, once they tap "Delivered", in TABLE's Google Sheet.
 // No names, phones, notes or diet details go in: only what a driver needs to
-// find the door (stop number, street, unit, building, bags).
+// find the door (stop number, street, unit, building, bags, map point, and the
+// coordinator's own hint for that building or pin).
+//
+// Version 2 adds each stop's map point (so the driver app can show it on a map)
+// and the building/pin hint. Version 1 links (already printed) still open.
 //
 // Pure functions, no DOM. Tested in test/checkin.test.js.
 
 import { deflateSync, inflateSync, strToU8, strFromU8 } from 'fflate';
-import { destinationFor } from './mapsLinks.js';
 
-export const PAYLOAD_VERSION = 1;
+export const PAYLOAD_VERSION = 2;
+const READABLE_VERSIONS = [1, 2];
 
 // ---- base64url (no padding) ----
 function toB64url(bytes) {
@@ -37,11 +41,30 @@ export function weekOf(date = new Date()) {
 }
 
 /**
- * The compact route object that goes in the QR code.
- * s: [number, street, unit, building, bags, townIndex, destination?]
- * destination is only set when it differs from "street, town" (a building or house pin).
+ * Where a stop is on the map, and whether that is an exact pin (a set-up
+ * building or a house pin: Maps should go there) or just a nearby point (the
+ * file's own coordinates or a lookup the coordinator asked for: show it on
+ * the map, but keep sending Maps to the street address).
+ * Same order as makeRoutes.pointOf, kept here so the driver page doesn't pull in the route search.
  */
-export function routePayload(route, { url, key, week }) {
+function mapPoint(stop, lookups) {
+  const p = stop.place;
+  if (p && (p.kind === 'building' || p.kind === 'pin') && Number.isFinite(p.lat) && Number.isFinite(p.lng)) return { lat: p.lat, lng: p.lng, pinned: true };
+  if (Number.isFinite(stop.lat) && Number.isFinite(stop.lng)) return { lat: stop.lat, lng: stop.lng, pinned: false };
+  const l = lookups?.get?.(stop.key);
+  if (l && Number.isFinite(l.lat) && Number.isFinite(l.lng)) return { lat: l.lat, lng: l.lng, pinned: false };
+  return null;
+}
+const round5 = (n) => Math.round(n * 1e5) / 1e5; // about 1 metre
+const NOTE_MAX = 120;
+
+/**
+ * The compact route object that goes in the QR code.
+ * s: [number, street, unit, building, bags, townIndex, lat, lng, pinned (1 or 0), note]
+ * Trailing empty values are dropped, so a plain street address stays 6 long.
+ * opts.lookups: the coordinator's chosen household lookups (address key -> {lat, lng}).
+ */
+export function routePayload(route, { url = '', key = '', week, lookups }) {
   const towns = [];
   const townIndex = (t) => {
     const i = towns.indexOf(t || '');
@@ -50,10 +73,21 @@ export function routePayload(route, { url, key, week }) {
     return towns.length - 1;
   };
   const stops = route.stops.map((s) => {
-    const dest = destinationFor(s);
-    const pinned = s.place && (s.place.kind === 'building' || s.place.kind === 'pin') ? dest : '';
-    const row = [s.number, s.street || '', s.unit || '', s.place?.kind === 'building' ? s.place.label || '' : '', s.bags ?? '', townIndex(s.city), pinned];
-    while (row.length > 2 && (row[row.length - 1] === '' || row[row.length - 1] == null)) row.pop();
+    const pt = mapPoint(s, lookups);
+    const note = String(s.place?.note || '').trim().slice(0, NOTE_MAX);
+    const row = [
+      s.number,
+      s.street || '',
+      s.unit || '',
+      s.place?.kind === 'building' ? s.place.label || '' : '',
+      s.bags ?? '',
+      townIndex(s.city),
+      pt ? round5(pt.lat) : null,
+      pt ? round5(pt.lng) : null,
+      pt?.pinned ? 1 : 0,
+      note,
+    ];
+    while (row.length > 6 && (row[row.length - 1] === '' || row[row.length - 1] == null || row[row.length - 1] === 0)) row.pop();
     return row;
   });
   return { v: PAYLOAD_VERSION, r: route.title, d: route.day || '', w: week, u: url, k: key, t: towns, s: stops };
@@ -67,7 +101,7 @@ export function encodePayload(payload) {
 export function decodePayload(text) {
   try {
     const p = JSON.parse(strFromU8(inflateSync(fromB64url(String(text).replace(/^#/, '')))));
-    if (!p || p.v !== PAYLOAD_VERSION || !Array.isArray(p.s)) return null;
+    if (!p || !READABLE_VERSIONS.includes(p.v) || !Array.isArray(p.s)) return null;
     return p;
   } catch {
     return null;
@@ -81,13 +115,39 @@ export function driverLink(appUrl, route, opts) {
   return `${base.href}#${encodePayload(routePayload(route, opts))}`;
 }
 
-/** Stops as the driver page uses them. */
+const finite = (n) => (n !== null && n !== '' && n !== undefined && Number.isFinite(Number(n)) ? Number(n) : null);
+
+/**
+ * Stops as the driver page uses them: { number, street, unit, building, bags, city,
+ * lat, lng (or null), pinned, note, destination }.
+ * destination is what Google Maps is sent to: the exact pin when there is one, otherwise the street address.
+ */
 export function stopsFromPayload(p) {
-  return p.s.map(([number, street, unit = '', building = '', bags = '', town = 0, dest = '']) => {
+  return p.s.map((row) => {
+    const [number, street, unit = '', building = '', bags = '', town = 0] = row;
     const city = p.t?.[town] || '';
-    return { number, street, unit, building, bags, city, destination: dest || [street, city, 'NC'].filter(Boolean).join(', ') };
+    let lat = null;
+    let lng = null;
+    let pinned = false;
+    let note = '';
+    if (p.v === 1) {
+      // Version 1 stored a pinned stop's "lat,lng" text as the 7th value.
+      const m = String(row[6] || '').match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
+      if (m) [lat, lng, pinned] = [Number(m[1]), Number(m[2]), true];
+    } else {
+      lat = finite(row[6]);
+      lng = finite(row[7]);
+      if (lat === null || lng === null) lat = lng = null;
+      pinned = lat !== null && Boolean(row[8]);
+      note = String(row[9] || '');
+    }
+    const address = [street, city, 'NC'].filter(Boolean).join(', ');
+    return { number, street, unit, building, bags, city, lat, lng, pinned, note, destination: pinned ? `${lat.toFixed(5)},${lng.toFixed(5)}` : address };
   });
 }
+
+/** Which saved route a link is for. The same route opened again replaces its stops and keeps its progress. */
+export const routeKey = (p) => `${p.w || ''}|${p.d || ''}|${p.r || ''}`;
 
 /** Google Maps directions to one stop (no key needed). */
 export function navigateUrl(destination) {
@@ -97,7 +157,11 @@ export function navigateUrl(destination) {
 export const EVENT_TYPES = ['start', 'delivered', 'problem', 'photo', 'finish'];
 export const PROBLEM_REASONS = ["Couldn't find the door", "Couldn't get in (gate or locked building)", 'Wrong address', 'Other'];
 
-/** One thing a driver did, ready to send. Times are recorded on the phone when tapped. */
+/**
+ * One thing a driver did, ready to send. Times are recorded on the phone when tapped.
+ * A 'delivered' event may carry the delivery photo (base64 JPEG): TABLE's sheet
+ * then tells the household, if they asked to be told. A 'photo' event is an extra picture and tells no one.
+ */
 export function makeEvent(p, type, stop = null, extra = {}) {
   return {
     id: extra.id || (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`),
@@ -110,6 +174,7 @@ export function makeEvent(p, type, stop = null, extra = {}) {
     street: stop ? stop.street : '',
     unit: stop ? stop.unit : '',
     building: stop ? stop.building : '',
+    city: stop ? stop.city || '' : '', // lets TABLE's sheet tell two same-named streets in different towns apart
     bags: stop ? stop.bags : '',
     reason: extra.reason || '',
     note: extra.note || '',
@@ -118,11 +183,14 @@ export function makeEvent(p, type, stop = null, extra = {}) {
   };
 }
 
-/** Latest status per stop number from a list of events (later events win; photos don't change status). */
+/**
+ * Latest status per stop number from a list of events (later events win; extra photos don't change status).
+ * `photo` is whether the delivery had a photo; `notified` is what TABLE's sheet said about telling the household ('' until it answers).
+ */
 export function stopStatuses(events) {
   const out = new Map();
   for (const e of [...events].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))) {
-    if (e.type === 'delivered' || e.type === 'problem') out.set(e.stop, { status: e.type, reason: e.reason, at: e.at });
+    if (e.type === 'delivered' || e.type === 'problem') out.set(e.stop, { status: e.type, reason: e.reason, at: e.at, photo: Boolean(e.photo), notified: e.notified || '' });
   }
   return out;
 }
