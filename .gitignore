@@ -6,3 +6,9 @@ dist/
 *.real.xlsx
 real-data/
 .claude/
+
+# Real weekly workbooks hold family data: never commit them.
+/*.xlsx
+/*.xls
+/*.csv
+*Current Numbers*

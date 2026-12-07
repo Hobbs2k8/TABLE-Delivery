@@ -6,13 +6,20 @@
     <meta name="referrer" content="origin" />
     <title>TABLE Route Sheets</title>
     <meta name="description" content="Weekly driver route sheets, Google Maps links and apartment building pins for TABLE volunteers." />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e0435a'/%3E%3Cpath d='M9 11h14M16 11v12' stroke='white' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23c8102e'/%3E%3Cpath d='M9 11h14M16 11v12' stroke='white' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
   </head>
   <body>
     <a class="visually-hidden" href="#main">Skip to content</a>
-    <header class="app-header" id="header"></header>
-    <main class="app-main" id="main" tabindex="-1"></main>
-    <footer class="app-footer" id="footer"></footer>
+    <div class="app" id="app">
+      <aside class="sidebar" id="sidebar"></aside>
+      <div class="main-col">
+        <header class="topbar" id="topbar"></header>
+        <main class="content" id="main" tabindex="-1"></main>
+      </div>
+      <aside class="detail" id="panel" aria-label="Route" hidden></aside>
+    </div>
+    <div class="drop-overlay" id="drop" hidden><div>Drop to load this week's file</div></div>
+    <input type="file" id="file-input" hidden />
     <div id="print-root" aria-hidden="true"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

@@ -173,8 +173,8 @@ async function make(app, status) {
   }
   state.assignments = assignmentsFrom(groups, results, state.rules, state.lookups);
   state.routesMadeAt = new Date();
-  state.selectedRoute = null;
   recompute();
+  app.persist();
   app.render();
   toast(`Made ${plural(state.routes.length, 'route')} for ${plural(state.assignments.size, 'household')}.${missing.length ? ` ${missing.length} still need a spot on the map.` : ''}`);
 }

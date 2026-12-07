@@ -1,13 +1,40 @@
-// Backup file: all saved complexes and house pins as one JSON file.
-// Contains street addresses, pins and unit numbers, never household names.
+// Backup file: one JSON file with everything this app keeps between weeks:
+// drivers (names, phones, notes, usual routes and days), this week's driver
+// assignments, preferences, building complexes, house pins and the address
+// list. It never contains the weekly file or household names. Phones and
+// addresses are in it, so keep it somewhere private (TABLE's shared drive).
 
-import { list, listAll, putMany, setSetting, SCHEMA_VERSION } from './db.js';
+import { list, listAll, putMany, setSetting, getSetting, SCHEMA_VERSION } from './db.js';
+import * as local from './local.js';
 
 export const BACKUP_KIND = 'table-route-sheets-backup';
 
 export async function makeBackup() {
-  const [complexes, pins] = await Promise.all([list('complexes'), list('pins')]);
-  return { kind: BACKUP_KIND, schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), complexes, pins };
+  const [complexes, pins, addresses, perLink, routeRules] = await Promise.all([
+    list('complexes').catch(() => []),
+    list('pins').catch(() => []),
+    list('addresses').catch(() => []),
+    getSetting('perLink', null).catch(() => null),
+    getSetting('routeRules', null).catch(() => null),
+  ]);
+  return {
+    kind: BACKUP_KIND,
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    drivers: local.loadDrivers(),
+    assignments: local.loadAssignments(),
+    preferences: { ...local.loadUi(), perLink, routeRules },
+    complexes,
+    pins,
+    addresses,
+  };
+}
+
+/** Drivers from a backup replace the ones with the same id; everyone else stays. */
+export function mergeDrivers(existing, incoming) {
+  const byId = new Map(existing.map((d) => [d.id, d]));
+  for (const d of incoming) byId.set(d.id, local.normalizeDriver(d));
+  return [...byId.values()];
 }
 
 /** Check a parsed backup file. Returns an error message or ''. */
@@ -43,7 +70,30 @@ export async function restoreBackup(data) {
   const newPins = mergeRecords(pins, data.pins);
   if (newComplexes.length) await putMany('complexes', newComplexes);
   if (newPins.length) await putMany('pins', newPins);
-  return { complexes: newComplexes.length, pins: newPins.length };
+  let addresses = 0;
+  if (Array.isArray(data.addresses)) {
+    const fresh = mergeRecords(await listAll('addresses').catch(() => []), data.addresses.filter((r) => r && typeof r.id === 'string'));
+    if (fresh.length) await putMany('addresses', fresh);
+    addresses = fresh.length;
+  }
+  let drivers = 0;
+  if (Array.isArray(data.drivers)) {
+    const incoming = data.drivers.filter((d) => d && typeof d.id === 'string');
+    local.saveDrivers(mergeDrivers(local.loadDrivers(), incoming));
+    drivers = incoming.length;
+  }
+  // This week's assignments come back only for the same week's file.
+  if (data.assignments?.byRoute && data.assignments.weekId && data.assignments.weekId === local.loadAssignments().weekId) {
+    local.saveAssignments(data.assignments);
+  } else if (data.assignments?.byRoute && !local.loadAssignments().weekId) {
+    local.saveAssignments(data.assignments);
+  }
+  if (data.preferences) {
+    if (data.preferences.day) local.saveUi({ day: data.preferences.day });
+    if (data.preferences.perLink) await setSetting('perLink', data.preferences.perLink).catch(() => {});
+    if (data.preferences.routeRules) await setSetting('routeRules', data.preferences.routeRules).catch(() => {});
+  }
+  return { complexes: newComplexes.length, pins: newPins.length, addresses, drivers };
 }
 
 export async function downloadBackup() {
@@ -51,7 +101,7 @@ export async function downloadBackup() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `table-building-pins-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `table-route-sheets-backup-${new Date().toLocaleDateString('en-CA')}.json`; // local date, YYYY-MM-DD
   document.body.append(a);
   a.click();
   a.remove();

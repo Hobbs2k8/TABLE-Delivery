@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { put, list, get, remove, getSetting, setSetting } from '../src/store/db.js';
-import { makeBackup, restoreBackup, validateBackup, mergeRecords } from '../src/store/backup.js';
+import { makeBackup, restoreBackup, validateBackup, mergeRecords, mergeDrivers } from '../src/store/backup.js';
 import { parseOverpass, osmLabel, buildingsQuery } from '../src/services/buildings.js';
 
 describe('db', () => {
@@ -30,7 +30,7 @@ describe('backup', () => {
     expect(backup.complexes.map((c) => c.id)).toContain('c2');
 
     const newer = { ...backup, complexes: [{ ...backup.complexes.find((c) => c.id === 'c2'), name: 'New name', updatedAt: '2999-01-01T00:00:00Z' }] };
-    expect(await restoreBackup(newer)).toEqual({ complexes: 1, pins: 0 });
+    expect(await restoreBackup(newer)).toMatchObject({ complexes: 1, pins: 0, drivers: 0 });
     expect((await get('complexes', 'c2')).name).toBe('New name');
   });
   it('rejects files that are not backups', () => {
@@ -60,5 +60,12 @@ describe('OpenStreetMap buildings', () => {
   });
   it('query sends only a point', () => {
     expect(buildingsQuery(35.9, -79.05)).toBe('[out:json][timeout:25];(way["building"](around:400,35.9,-79.05);relation["building"](around:400,35.9,-79.05););out tags geom;');
+  });
+});
+
+describe('backup drivers', () => {
+  it('drivers from a backup replace the same id and keep everyone else', () => {
+    const out = mergeDrivers([{ id: 'a', name: 'Old' }, { id: 'b', name: 'Bea' }], [{ id: 'a', name: 'New', usualRoutes: ['01a'] }]);
+    expect(out.map((d) => [d.id, d.name, d.usualRoutes])).toEqual([['a', 'New', ['01a']], ['b', 'Bea', undefined]]);
   });
 });

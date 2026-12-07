@@ -1,104 +1,106 @@
-/* Design tokens. Change colors and sizes here, not in app.css.
-   Look and feel: clean marketplace style — white canvas, soft rounded
-   cards, pill controls, one warm accent, dark primary buttons. */
+/* Design tokens. Neutral, dense, calm. TABLE red only for the logo mark and
+   the single primary action on a view. Change colors here, not in app.css. */
 
 :root {
-  --font: 'Nunito Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   --bg: #ffffff;
-  --bg-soft: #f7f7f7;
-  --surface: #ffffff;
-  --text: #222222;
-  --text-muted: #6a6a6a;
-  --border: #dddddd;
-  --border-strong: #b0b0b0;
+  --bg-subtle: #fafafa;
+  --bg-hover: #f4f4f5;
+  --bg-selected: #f0f0f2;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text: #18181b;
+  --text-muted: #6b6b73;
+  --text-faint: #a1a1aa;
 
-  --accent: #e0435a;          /* warm coral: brand moments, selected states */
-  --accent-strong: #c42d49;
-  --accent-soft: #fff0f2;
-  --primary: #222222;         /* main buttons */
-  --primary-text: #ffffff;
-  --primary-hover: #000000;
+  --red: #c8102e; /* TABLE red */
+  --red-hover: #a50d26;
+  --on-red: #ffffff;
+  --warn: #9a5b00; /* quiet flags: text only */
+  --ok: #1f7a3d;
+  --danger: #b42318;
+  --focus: #18181b;
 
-  --ok: #0a7c5a;
-  --ok-soft: #e8f6f0;
-  --warn: #b25e09;
-  --warn-soft: #fff5e6;
-  --warn-border: #f0c58a;
-  --danger: #c13515;
+  --r: 6px;
+  --r-sm: 4px;
+  --fs: 14px;
+  --fs-table: 13px;
+  --fs-small: 12px;
+  --fs-title: 20px;
+  --row: 36px;
+  --sidebar: 196px;
+  --panel: 460px;
+  --topbar: 48px;
+  --t: 120ms;
 
-  --focus: #222222;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 8%), 0 4px 12px rgb(0 0 0 / 5%);
-  --shadow-md: 0 6px 16px rgb(0 0 0 / 12%);
-  --shadow-lg: 0 8px 28px rgb(0 0 0 / 28%);
-
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
-  --r-pill: 999px;
-
-  --fs-sm: 0.875rem;
-  --fs-base: 1.0625rem;      /* 17px: easier to read for everyone */
-  --fs-lg: 1.25rem;
-  --fs-xl: 1.625rem;
-  --fs-2xl: 2rem;
-
-  --header-h: 80px;
-  --footer-h: 84px;
+  /* used by the driver check-in page and the map setup screens */
+  --fs-base: 15px;
+  --fs-sm: 13px;
+  --fs-xl: 20px;
+  --r-md: var(--r);
+  --r-lg: var(--r);
+  --r-pill: var(--r);
+  --shadow-sm: none;
+  --shadow-md: none;
+  --accent-strong: var(--red-hover);
+  --surface: var(--bg);
+  --bg-soft: var(--bg-subtle);
+  --text-strong: var(--text);
+  --primary: var(--text);
+  --primary-text: var(--bg);
+  --accent: var(--red);
+  --accent-soft: #fbeaec;
+  --warn-soft: #fff7e6;
+  --warn-border: #f1d6a6;
+  --ok-soft: #eaf5ee;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #121212;
-    --bg-soft: #1c1c1c;
-    --surface: #1e1e1e;
-    --text: #f1f1f1;
-    --text-muted: #a8a8a8;
-    --border: #3a3a3a;
-    --border-strong: #5c5c5c;
-    --accent: #ff6b81;
-    --accent-strong: #ff8a9b;
+    --bg: #0e0e10;
+    --bg-subtle: #141416;
+    --bg-hover: #1c1c1f;
+    --bg-selected: #222226;
+    --border: #2a2a2e;
+    --border-strong: #3a3a3f;
+    --text: #ededef;
+    --text-muted: #a0a0a8;
+    --text-faint: #6b6b73;
+    --red: #e0314a;
+    --red-hover: #f04a61;
+    --warn: #e0a84a;
+    --ok: #5cc785;
+    --danger: #ff7b6b;
+    --focus: #ededef;
     --accent-soft: #3a1d23;
-    --primary: #f1f1f1;
-    --primary-text: #121212;
-    --primary-hover: #ffffff;
-    --ok: #4fd1a5;
-    --ok-soft: #13312a;
-    --warn: #ffb35c;
-    --warn-soft: #33260f;
-    --warn-border: #6b4a1a;
-    --danger: #ff8a70;
-    --focus: #ffffff;
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 50%);
-    --shadow-md: 0 6px 16px rgb(0 0 0 / 50%);
-    --shadow-lg: 0 8px 28px rgb(0 0 0 / 70%);
+    --warn-soft: #2a2110;
+    --warn-border: #5a4316;
+    --ok-soft: #13291c;
     color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  --bg: #121212;
-  --bg-soft: #1c1c1c;
-  --surface: #1e1e1e;
-  --text: #f1f1f1;
-  --text-muted: #a8a8a8;
-  --border: #3a3a3a;
-  --border-strong: #5c5c5c;
-  --accent: #ff6b81;
-  --accent-strong: #ff8a9b;
+  --bg: #0e0e10;
+  --bg-subtle: #141416;
+  --bg-hover: #1c1c1f;
+  --bg-selected: #222226;
+  --border: #2a2a2e;
+  --border-strong: #3a3a3f;
+  --text: #ededef;
+  --text-muted: #a0a0a8;
+  --text-faint: #6b6b73;
+  --red: #e0314a;
+  --red-hover: #f04a61;
+  --warn: #e0a84a;
+  --ok: #5cc785;
+  --danger: #ff7b6b;
+  --focus: #ededef;
   --accent-soft: #3a1d23;
-  --primary: #f1f1f1;
-  --primary-text: #121212;
-  --primary-hover: #ffffff;
-  --ok: #4fd1a5;
-  --ok-soft: #13312a;
-  --warn: #ffb35c;
-  --warn-soft: #33260f;
-  --warn-border: #6b4a1a;
-  --danger: #ff8a70;
-  --focus: #ffffff;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 50%);
-  --shadow-md: 0 6px 16px rgb(0 0 0 / 50%);
-  --shadow-lg: 0 8px 28px rgb(0 0 0 / 70%);
+  --warn-soft: #2a2110;
+  --warn-border: #5a4316;
+  --ok-soft: #13291c;
   color-scheme: dark;
 }

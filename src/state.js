@@ -1,46 +1,66 @@
-// App state. This week's family data lives only here, in memory: it is
-// gone when the tab closes. The one exception is the opt-in address list
-// (street, town, unit per door; never names), see lib/addressBook.js.
+// App state. This week's parsed file, drivers and assignments are kept in
+// this browser's localStorage (store/local.js) so the app reopens where it
+// was; nothing here is ever sent anywhere. Building pins, complexes and the
+// opt-in address list live in IndexedDB (store/db.js).
 
 import { resolveStops } from './lib/complexes.js';
 import { buildRoutes, unroutedStops } from './lib/routes.js';
-import { splitRouteLinks } from './lib/mapsLinks.js';
+import { splitRouteLinks, destinationFor } from './lib/mapsLinks.js';
 import { findIssues } from './lib/issues.js';
 import { DEFAULT_RULES, estimateMinutes } from './lib/makeRoutes.js';
 import { checkWeek, doorPins } from './lib/addressBook.js';
 import { weekOf } from './lib/checkin.js';
+import { prefill, routeStatus, doubleBooked } from './lib/drivers.js';
+import * as local from './store/local.js';
 
 export const state = {
-  step: 'upload', // 'upload' | 'mapping' | 'review' | 'send'
+  view: 'week', // 'week' | 'drivers' | 'settings' | 'columns'
+  // ---- this week's file (saved to localStorage) ----
   fileName: '',
+  uploadedAt: '',
+  format: '', // 'table-workbook' or '' (single sheet / CSV)
   headers: [],
-  rows: [],
+  rows: [], // raw rows, only while matching columns
   mapping: null,
+  warnings: [], // parse warnings: [{ kind, route, text }]
+  pending: null, // a new file waiting on Match columns: { fileName, uploadedAt, format, warnings }
   baseStops: [], // straight from the file, one per household
   skipped: [],
   pickups: 0, // pickup households left out
   fileHasRoutes: true,
-  assignments: new Map(), // stopId -> { route, order, day } from "Make routes"
+  assignments: new Map(), // stopId -> { route, order, day } from "Make routes" or "Move"
   routesMadeAt: null,
+  // ---- derived ----
   lookups: new Map(), // address key -> { lat, lng }, only for addresses the coordinator chose to look up
-  stops: [], // with place (building / pin / address) worked out
+  stops: [],
   routes: [],
-  waiting: [], // households not on a route yet
+  waiting: [],
   issues: [],
-  selectedRoute: null,
-  day: 'all', // delivery-day filter for Review and Print
-  // saved in IndexedDB (loaded at startup)
+  booked: new Map(), // `${driverId}|${day}` -> [routeId] for drivers on 2+ routes the same day
+  // ---- people ----
+  drivers: [],
+  weekAssign: { weekId: '', byRoute: {} }, // this week only
+  // ---- UI ----
+  day: 'all',
+  selected: new Set(), // route ids
+  panelRoute: null, // route id open in the detail panel
+  // ---- saved in IndexedDB (loaded at startup) ----
   complexes: [],
   pins: [],
-  addressBook: [], // the address list (doors seen in earlier weeks; empty until the coordinator starts it)
-  fresh: [], // this week's stops that are new or not reviewed yet
-  freshToSave: [], // address-list records this week adds or updates (saved by upload.js)
+  addressBook: [],
+  fresh: [],
+  freshToSave: [],
   perLink: 10,
-  checkin: { url: '', key: '' }, // TABLE's Apps Script web app, for driver check-ins and shared pins
+  checkin: { url: '', key: '' },
   rules: DEFAULT_RULES,
 };
 
-/** Re-run everything after the file, complexes, pins, routes or settings change. */
+export const hasWeek = () => state.baseStops.length > 0;
+// The week is the file: loading the same file again (a corrected export) keeps
+// this week's driver changes; a different file starts from usual routes.
+export const weekId = () => state.fileName || '';
+
+/** Re-run everything after the file, complexes, pins, routes, drivers or settings change. */
 export function recompute() {
   const base = state.baseStops.map((s) => (state.assignments.has(s.id) ? { ...s, ...state.assignments.get(s.id) } : s));
   const doors = doorPins(state.addressBook);
@@ -49,12 +69,35 @@ export function recompute() {
   const freshIds = new Set(week.fresh.map((s) => s.id));
   state.fresh = state.stops.filter((s) => freshIds.has(s.id));
   state.freshToSave = week.toSave;
-  state.routes = buildRoutes(state.stops).map((r) => {
+
+  const built = buildRoutes(state.stops).map((r) => ({ ...r, fileDriver: r.driver }));
+  // A route this week hasn't decided on yet (new file, or just made) starts
+  // from its usual driver. Once set, even to "no driver", this week's choice stands.
+  if (weekId() && state.weekAssign.weekId !== weekId()) state.weekAssign = { weekId: weekId(), byRoute: {} };
+  const undecided = built.filter((r) => !(r.id in state.weekAssign.byRoute));
+  if (undecided.length && weekId()) {
+    state.weekAssign = { ...state.weekAssign, byRoute: { ...state.weekAssign.byRoute, ...prefill(undecided, state.drivers) } };
+    local.saveAssignments(state.weekAssign);
+  }
+  const byId = new Map(state.drivers.map((d) => [d.id, d]));
+  state.routes = built.map((r) => {
     const minutes = estimateMinutes(r.stops, state.rules, state.lookups);
-    const overBags = r.bags > state.rules.maxBags;
-    const overTime = minutes !== null && minutes > state.rules.maxMinutes;
-    return { ...r, minutes, overBags, overTime, links: splitRouteLinks(r.stops, state.perLink) };
+    const driverId = state.weekAssign.byRoute[r.id] ?? null;
+    const driver = driverId ? byId.get(driverId) : null;
+    return {
+      ...r,
+      minutes,
+      // The 30-bag / 2-hour rules are for routes the app makes; TABLE's own routes aren't second-guessed.
+      overBags: !state.fileHasRoutes && r.bags > state.rules.maxBags,
+      overTime: !state.fileHasRoutes && minutes !== null && minutes > state.rules.maxMinutes,
+      links: splitRouteLinks(r.stops, state.perLink),
+      places: new Set(r.stops.map(destinationFor)).size, // distinct doors to drive to
+      driverId: driver ? driverId : null,
+      driver: driver?.name || '', // printed on the sheet
+      statusText: routeStatus(r, driver ? driverId : null),
+    };
   });
+  state.booked = doubleBooked(state.routes, Object.fromEntries(state.routes.map((r) => [r.id, r.driverId])));
   state.waiting = unroutedStops(state.stops);
   state.issues = findIssues({
     stops: state.stops,
@@ -67,15 +110,13 @@ export function recompute() {
     waiting: state.waiting,
     rules: state.rules,
   });
-  const days = routeDays();
-  if (state.day !== 'all' && !days.some((d) => d.label === state.day)) state.day = 'all';
-  const visible = visibleRoutes();
-  if (!visible.some((r) => r.id === state.selectedRoute)) {
-    state.selectedRoute = (visible.find((r) => r.status === 'attention') || visible[0])?.id ?? null;
-  }
+  if (state.day !== 'all' && !routeDays().some((d) => d.label === state.day)) state.day = 'all';
+  const ids = new Set(state.routes.map((r) => r.id));
+  state.selected = new Set([...state.selected].filter((id) => ids.has(id)));
+  if (state.panelRoute && !ids.has(state.panelRoute)) state.panelRoute = null;
 }
 
-/** Delivery days that have routes, in week order, with route counts. */
+/** Delivery days that have routes, in week order, with totals for the table footer. */
 export function routeDays() {
   const days = new Map();
   for (const r of state.routes) {
@@ -91,15 +132,70 @@ export function routeDays() {
 /** Routes shown for the chosen delivery day. */
 export const visibleRoutes = () => state.routes.filter((r) => state.day === 'all' || r.day === state.day);
 
-export const totals = () => {
-  const routes = visibleRoutes();
-  const stops = routes.flatMap((r) => r.stops);
+/** Totals for a list of routes (the table footer and the top bar). */
+export function totalsOf(routes) {
   return {
     routes: routes.length,
-    stops: stops.length,
+    stops: routes.reduce((n, r) => n + r.places, 0),
+    households: routes.reduce((n, r) => n + r.households, 0),
     bags: routes.reduce((n, r) => n + r.bags, 0),
     special: routes.reduce((n, r) => n + r.special, 0),
-    needAttention: routes.filter((r) => r.status === 'attention').length,
-    householdsAtEntrance: stops.filter((s) => s.place.status !== 'ok').length,
+    regular: routes.reduce((n, r) => n + r.bags - r.special, 0),
+    noDriver: routes.filter((r) => !r.driverId).length,
   };
-};
+}
+export const totals = () => totalsOf(visibleRoutes());
+
+// ---- Saving (autosave; the "Saved" indicator listens to store/local.js) ----
+
+export function persistWeek() {
+  if (!hasWeek()) return;
+  local.saveWeek({
+    fileName: state.fileName,
+    uploadedAt: state.uploadedAt,
+    format: state.format,
+    mapping: state.mapping,
+    warnings: state.warnings,
+    baseStops: state.baseStops,
+    skipped: state.skipped,
+    pickups: state.pickups,
+    fileHasRoutes: state.fileHasRoutes,
+    assignments: state.assignments,
+    routesMadeAt: state.routesMadeAt,
+  });
+}
+
+/** Restore the last file from this browser. Returns true when there was one. */
+export function restoreWeek() {
+  const w = local.loadWeek();
+  if (!w) return false;
+  Object.assign(state, {
+    fileName: w.fileName || '',
+    uploadedAt: w.uploadedAt || '',
+    format: w.format || '',
+    mapping: w.mapping || null,
+    warnings: Array.isArray(w.warnings) ? w.warnings : [],
+    baseStops: w.baseStops,
+    skipped: w.skipped || [],
+    pickups: w.pickups || 0,
+    fileHasRoutes: w.fileHasRoutes !== false,
+    assignments: w.assignments,
+    routesMadeAt: w.routesMadeAt ? new Date(w.routesMadeAt) : null,
+  });
+  return true;
+}
+
+export function saveDrivers() {
+  local.saveDrivers(state.drivers);
+}
+
+/** This week only: set (or clear) a route's driver. */
+export function setRouteDriver(routeId, driverId) {
+  state.weekAssign = { ...state.weekAssign, byRoute: { ...state.weekAssign.byRoute, [routeId]: driverId || null } };
+  local.saveAssignments(state.weekAssign);
+}
+
+export function setWeekAssign(byRoute) {
+  state.weekAssign = { ...state.weekAssign, byRoute };
+  local.saveAssignments(state.weekAssign);
+}

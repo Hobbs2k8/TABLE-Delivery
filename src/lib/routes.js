@@ -3,10 +3,13 @@
 
 import { naturalCompare } from './address.js';
 
-/** Group key for "same place": complexes by id, other shared addresses by address. */
+/**
+ * Group key for "same complex": only complexes that are set up get pulled
+ * together building by building. Everything else keeps the file's stop order
+ * exactly (TABLE's route sheets are the order drivers know).
+ */
 function groupKeyOf(stop) {
   if (stop.place?.complexId) return `c:${stop.place.complexId}`;
-  if (stop.place?.status === 'not-set-up') return `a:${stop.key}`;
   return null;
 }
 
@@ -104,3 +107,16 @@ export function buildRoutes(resolvedStops) {
 
 /** Households that aren't on any route yet (the file had no routes). */
 export const unroutedStops = (resolvedStops) => resolvedStops.filter((s) => !s.route);
+
+/**
+ * Split a route name into its code and area:
+ * "01a-S.Greensboro, Kingswood" -> { code: '01a', area: 'S.Greensboro, Kingswood' },
+ * "Tue 03 · Carrboro" -> { code: 'Tue 03', area: 'Carrboro' }, "12" -> { code: '12', area: '' }.
+ */
+export function routeParts(name) {
+  const s = String(name ?? '').trim();
+  const made = s.match(/^([A-Z][a-z]{2} \d+)\s*·\s*(.*)$/);
+  if (made) return { code: made[1], area: made[2] };
+  const m = s.match(/^(?:route\s*)?(\d+[a-z]?)\s*[-–·:]?\s*(.*)$/i);
+  return m ? { code: m[1], area: m[2] } : { code: s, area: '' };
+}

@@ -2,7 +2,10 @@
 
 A free web app for TABLE's weekly food deliveries (Orange County, NC). The volunteer coordinator uploads the week's route file and gets:
 
-- reads TABLE's **Current Numbers** workbook as-is (MASTER sheet, one row per child) or a Routific export
+- reads TABLE's **Current Numbers** workbook as-is (the per-route sheets are the stop list; MASTER adds days and family last names) or a Routific export
+- **This week**: one table of routes (Tue / Wed / Thu / All) with inline driver assignment, bulk print / copy / swap, day totals, and a detail panel per route
+- **Drivers**: saved usual routes and days pre-fill each new week; this week's changes never touch a saved preference unless you click *Make usual*
+- global search (`/` or ⌘K): routes, addresses, family last names, drivers
 - **makes the routes** when the file has none: start at TABLE, ≤30 bags, <2 hours, no drive back, spread over Tue/Wed/Thu (optional: most stops per route, e.g. 10 so each route is one Maps link)
 - a printable sheet per route (QR codes, numbered stops, apt + building labels, regular/special-diet bags, diet notes, language, checkboxes)
 - Google Maps links per route for texting drivers (no app to install)
@@ -14,7 +17,7 @@ A free web app for TABLE's weekly food deliveries (Orange County, NC). The volun
 No accounts, no server, no API keys. Runs entirely in the browser.
 
 **Live app:** https://hobbs2k8.github.io/TABLE-Delivery/
-**Picture walkthrough:** https://hobbs2k8.github.io/TABLE-Delivery/walkthrough.html ([source](public/walkthrough.html))
+**Picture walkthrough:** https://hobbs2k8.github.io/TABLE-Delivery/walkthrough.html ([source](public/walkthrough.html)). Note: it still shows the earlier wizard layout; retake the screenshots with `npm run walkthrough:shots` after updating the script for the new screens.
 Staff instructions: **[docs/MONDAY-GUIDE.md](docs/MONDAY-GUIDE.md)**.
 
 ---
@@ -36,7 +39,7 @@ Route making itself calls no outside service: drive times are estimated from dis
 
 The address list is stored in this browser (IndexedDB) once the coordinator clicks **Start the address list**: street, town, ZIP, unit, first/last week seen, reviewed yes/no, and a pin if someone dropped one. Never names, phones, notes or diet details.
 
-That's it. Only files in `src/services/`, `src/store/sync.js` and `src/driver/` may call `fetch` to another site. The uploaded file is read in memory (`src/state.js`) and never saved; only the address-list fields above are kept, and only after the coordinator opts in. Saved complexes/pins contain street addresses, building pins and unit *rules*, never names.
+That's it. Only files in `src/services/`, `src/store/sync.js` and `src/driver/` may call `fetch` to another site. The uploaded file is parsed in the browser. The parsed week (households, diet notes, last names), drivers (names, phones) and assignments are saved in **this browser's localStorage** (`src/store/local.js`) so the app reopens where it was; they are never sent anywhere, and Settings → Clear all data removes them. Saved complexes/pins contain street addresses, building pins and unit *rules*, never names. Printed sheets carry no household names or phone numbers.
 
 Driver links contain street addresses or building coordinates (never units or names). Google receives those when a driver opens the link, the same as typing the address into Maps.
 
@@ -69,27 +72,33 @@ Try it with **"Try it with made-up sample data"** on the upload page, or upload 
 
 ```
 src/
-  main.js             app shell: header, 3-step progress, footer actions
-  state.js            this week's data (memory only) + recompute()
+  main.js             app shell: sidebar (This week, Drivers, Settings), top bar, drop-anywhere, keyboard shortcuts
+  state.js            this week's data, drivers, assignments + recompute()
   lib/                pure logic, no DOM, fully unit-tested
     address.js        unit splitting ("Apt 4B", "#4B", "Bldg 4", "street, 1A, town"), street normalization, keys
     columns.js        column auto-detection, header-row finding, rows → households (child rows grouped, pickups skipped)
     routing.js        the route search (from monocoder77/table-route-packets, unchanged)
     makeRoutes.js     route-making input/output: map points, day balancing, clockwise naming, time estimates
     routeWorker.js    runs routing.js off the main thread
-    parse.js          CSV (PapaParse) / Excel (SheetJS) reading
+    parse.js          CSV (PapaParse, UTF-8 or Windows-1252) / Excel (SheetJS) reading
+    tableWorkbook.js  TABLE's workbook: per-route sheets as the stop list, MASTER for days/last names, warnings
+    drivers.js        usual routes, pre-fill, swap, promote, double-booking, delivery dates, driver message
+    text.js           plural / number helpers
     complexes.js      detect complexes, resolve each stop to building / pin / address
     unitRules.js      unit → building rules (range, starts/ends with, 1xx pattern, one-off, rest)
     routes.js         stop order + grouping complex stops by building
     mapsLinks.js      Google Maps URLs, splitting long routes
-    issues.js         the "Needs attention" list
+    issues.js         map items listed under the top-bar warnings
     checkin.js        check-in link (route packed into the #fragment), driver events
     addressBook.js    the address list: door keys, new-this-week check, unit pins, best-route suggestion
   services/           the ONLY code that talks to the internet (see table above)
   store/
-    db.js             IndexedDB: complexes, pins, settings, cache
-    backup.js         JSON backup export/import + merge
-  ui/                 one file per screen/dialog; dom.js has html`` (auto-escaping) + helpers
+    local.js          localStorage (versioned keys, safe parsing): the week, drivers, assignments, UI prefs
+    db.js             IndexedDB: complexes, pins, address list, settings, cache
+    backup.js         JSON backup export/import + merge (drivers, assignments, preferences, pins, address list)
+  ui/                 week.js (routes table), routePanel.js (detail), driversView.js, settingsView.js,
+                      columnsView.js (new file layouts), search.js, warnings.js, combobox.js (driver picker),
+                      print.js + sheet.js (paper), fileLoad.js, map setup dialogs; dom.js has html`` (auto-escaping)
   styles/             tokens.css (colors, light/dark), app.css, print.css
   driver/             driver.html: the check-in page (main.js) and its outbox (outbox.js, IndexedDB on the phone)
 apps-script/Code.gs   the Google Apps Script TABLE pastes into its own Sheet (check-ins, photos, shared pins)
@@ -138,7 +147,15 @@ A stop resolves to `place.kind` = `building` | `pin` | `address`, and `place.sta
 
 ### Moving to shared storage later
 
-`store/db.js` exposes `list / get / put / remove / putMany` per collection; every record has `id`, `updatedAt`, `schemaVersion`. Write the same functions against Supabase/Firestore and swap the import. `backup.js`'s `mergeRecords` (newest `updatedAt` wins) is the sync rule.
+`store/local.js` holds everything people edit weekly (drivers, usual routes, this week's assignments, the parsed week) behind `load / save / loadDrivers / saveDrivers / loadAssignments / saveAssignments / loadWeek / saveWeek`. `store/db.js` exposes `list / get / put / remove / putMany` per collection for pins and complexes. To share data between computers, write the same functions against a backend and swap the import. `backup.js`'s `mergeRecords` (newest `updatedAt` wins) is the sync rule.
+
+### Checking a real workbook
+
+```bash
+node scripts/spot-check.mjs "2026_Current Numbers 11.9.xlsx" "Route 01a,Route 13b,Route 23b"
+```
+
+Reads the file the way the app does and compares each named route sheet row by row (stop count, order, regular/special bags, diet notes). Real workbooks stay out of git (`.gitignore` blocks `/*.xlsx` and `*Current Numbers*`).
 
 ## Free services and their rules
 
@@ -151,7 +168,8 @@ A stop resolves to `place.kind` = `building` | `pin` | `address`, and `place.sta
 
 - Without check-in set up, pins are per browser. Back up! (The app reminds you after changes.) With it, they sync through TABLE's Google account; the most recently saved version of a complex wins.
 - Map tiles and OSM outlines need internet; everything else works offline once loaded.
-- Made routes live in memory for the session (like the rest of the week's data): print or copy links before closing the tab.
-- Moving a stop by hand: "Move to another route" under any stop on Review. It goes where it adds the least driving.
+- The week, drivers and assignments are per browser (localStorage). Export a backup to move them.
+- Moving a stop by hand: "Move to another route" under any stop in the route panel. It goes where it adds the least driving.
+- The 30-bag / 2-hour limit warnings apply to routes the app makes, not routes that come in the file.
 - Not ported yet from table-route-packets: "best stop order" for one route, the newly-active families list (welcome packets), and "plan a new family".
 - Later phases this design leaves room for: pull from Salesforce instead of the Excel macro, a dashboard of check-ins inside the app (today they are read in the Google Sheet), checking time estimates against the Started/Finished times drivers record.

@@ -4,7 +4,6 @@
 // then sent to TABLE's Google Sheet (see apps-script/Code.gs), retrying
 // until they get through.
 
-import '@fontsource-variable/nunito-sans';
 import '../styles/tokens.css';
 import './driver.css';
 import { decodePayload, stopsFromPayload, navigateUrl, makeEvent, stopStatuses, PROBLEM_REASONS } from '../lib/checkin.js';

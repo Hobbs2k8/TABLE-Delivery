@@ -3,6 +3,17 @@
 
 import Papa from 'papaparse';
 import { matrixToRows, detectColumns } from './columns.js';
+import { readTableWorkbook, routeSheetNames } from './tableWorkbook.js';
+
+/** Excel often saves CSVs as Windows-1252, not UTF-8: try UTF-8 strictly, then fall back. */
+async function readText(file) {
+  const buf = await file.arrayBuffer();
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
+    return new TextDecoder('windows-1252').decode(buf);
+  }
+}
 
 const goodness = ({ headers, rows }) => {
   const m = detectColumns(headers);
@@ -13,19 +24,29 @@ export async function readRouteFile(file) {
   const name = file.name.toLowerCase();
 
   if (name.endsWith('.csv') || name.endsWith('.txt') || file.type === 'text/csv') {
-    const { data } = Papa.parse(await file.text(), { skipEmptyLines: false });
-    return matrixToRows(data);
+    const { data } = Papa.parse(await readText(file), { skipEmptyLines: false });
+    return { ...matrixToRows(data), warnings: [] };
   }
 
   if (/\.(xlsx|xlsm|xlsb|xls|ods)$/.test(name)) {
     const XLSX = await import('xlsx'); // loaded only when needed
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const matrixOf = (n) => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' });
+
+    // TABLE's Current Numbers workbook: the per-route sheets are the stop list.
+    if (routeSheetNames(wb.SheetNames).length) {
+      const sheets = {};
+      for (const n of wb.SheetNames) if (/^master$/i.test(n.trim()) || routeSheetNames([n]).length) sheets[n] = matrixOf(n);
+      const table = readTableWorkbook(sheets);
+      if (table?.rows.length) return table;
+    }
+
     // Use the sheet that looks most like a route list.
     let best = null;
     for (const sheetName of wb.SheetNames) {
       const matrix = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, raw: false, defval: '' });
       const parsed = matrixToRows(matrix);
-      if (!best || goodness(parsed) > goodness(best)) best = { ...parsed, sheetName };
+      if (!best || goodness(parsed) > goodness(best)) best = { ...parsed, sheetName, warnings: [] };
     }
     if (best) return best;
   }

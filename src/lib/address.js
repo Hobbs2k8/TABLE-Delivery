@@ -21,7 +21,7 @@ const DIRECTIONS = {
 const TOKEN = '([A-Z]*\\d[A-Z0-9-]*|[A-Z])';
 
 // Words that introduce a unit or building inside an address line.
-const UNIT_WORDS = 'APT|APARTMENT|UNIT|STE|SUITE|RM|ROOM|LOT|TRLR|TRAILER|SPC|SPACE';
+const UNIT_WORDS = 'APT|APARTMENT|UNIT|STE|SUITE|RM|ROOM|LOT|SITE|TRLR|TRAILER|SPC|SPACE';
 const BLDG_WORDS = 'BLDG|BUILDING|BLD';
 
 const UNIT_RE = new RegExp(`(?:,\\s*|\\s+)(?:(?:${UNIT_WORDS})\\.?\\s*#?\\s*|#\\s*)${TOKEN}\\b`, 'i');
@@ -155,7 +155,35 @@ export function addressKey({ street, city, zip }) {
   const s = normalizeStreet(street);
   if (!s) return '';
   const z = zip5(zip);
-  return z ? `${s}|${z}` : `${s}|${String(city ?? '').toUpperCase().trim()}`;
+  // Town typos ("Carborro") still give the same key as the right spelling.
+  return z ? `${s}|${z}` : `${s}|${normalizeTown(city).toUpperCase()}`;
+}
+
+/**
+ * TABLE marks a second family at the same address with a period after the
+ * house number: "500. South Greensboro St". Returns how many periods (0 = none),
+ * so "500." and "500" stay separate households.
+ */
+export function secondFamilyMark(street) {
+  const m = String(street ?? '').match(/^\s*\d+[A-Za-z]?(\.+)\s/);
+  return m ? m[1].length : 0;
+}
+
+/** The street as a map service should see it: "500. South St" -> "500 South St". */
+export const geocodeStreet = (street) => String(street ?? '').replace(/^(\s*\d+[A-Za-z]?)\.+(\s)/, '$1$2').trim();
+
+/**
+ * Clean text from a spreadsheet cell: Excel's literal "_x000D_" carriage
+ * returns become line breaks, Windows line endings become "\n".
+ */
+export function cleanText(v) {
+  if (v == null) return '';
+  return String(v)
+    .replace(/_x000D_(\r?\n)?/gi, '\n')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 /** Split "400 SYCAMORE LN" into house number and street name. */
@@ -200,10 +228,14 @@ export function normalizeTown(city) {
   return close.length === 1 ? close[0] : raw;
 }
 
-/** One-line address for display and for Maps links (never includes unit). */
+/**
+ * One-line address for Maps links and map lookups (never includes unit).
+ * Typos in known towns are fixed and "500." becomes "500" here only; the
+ * sheet still shows the address as TABLE typed it.
+ */
 export function formatAddress({ street, city, state, zip }) {
   const tail = [state || (zip ? '' : DEFAULT_STATE), zip].filter(Boolean).join(' ');
-  return [street, city, tail].filter(Boolean).join(', ');
+  return [geocodeStreet(street), normalizeTown(city), tail].filter(Boolean).join(', ');
 }
 
 /** Natural sort compare: "2" < "10", "B2" < "B10". */

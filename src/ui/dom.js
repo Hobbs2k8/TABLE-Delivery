@@ -37,10 +37,11 @@ export function el(content) {
   return t.content.firstElementChild;
 }
 
-export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export { plural, num } from '../lib/text.js';
 
 // ---------- Icons (inline SVG, 24px grid, stroke = currentColor) ----------
-const path = (d, extra = '') => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
+// One set, drawn at 16px (see .icon). Used only where an icon replaces a word in a dense spot.
+const path = (d, extra = '') => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 export const icons = {
   upload: path('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
   sheet: path('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
@@ -59,17 +60,25 @@ export const icons = {
   link: path('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
   help: path('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>'),
   image: path('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
-  doc: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M16 6h22l12 12v38a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M38 6v12h12"/><path d="M22 32h20M22 40h20M22 48h12"/></svg>',
+  search: path('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
+  external: path('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
 };
 
 // ---------- Toast ----------
 let toastTimer;
-export function toast(message) {
+/** A short message at the bottom left. Pass { action: { label, onClick } } for an Undo button. */
+export function toast(message, { action, timeout = action ? 7000 : 3500 } = {}) {
   document.querySelector('.toast')?.remove();
-  const t = el(html`<div class="toast" role="status">${message}</div>`);
+  const t = el(html`<div class="toast" role="status"><span>${message}</span>${action ? html`<button class="link-btn" data-toast-action>${action.label}</button>` : ''}</div>`);
   document.body.append(t);
+  if (action) {
+    t.querySelector('[data-toast-action]').addEventListener('click', () => {
+      t.remove();
+      action.onClick();
+    });
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.remove(), 4000);
+  toastTimer = setTimeout(() => t.remove(), timeout);
 }
 
 // ---------- Overlays and modals ----------
