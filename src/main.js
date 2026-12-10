@@ -1,4 +1,4 @@
-// App shell: sidebar (This week, Drivers, Settings), top bar (file, warnings,
+// App shell: sidebar (This week, Live, Drivers, Settings), top bar (file, warnings,
 // search, Replace file), the current view, and the route detail panel.
 // No wizard: a loaded file stays loaded (store/local.js) until replaced.
 
@@ -17,6 +17,7 @@ import { cachedPoints } from './services/geocode.js';
 import { html, raw, mount, icons } from './ui/dom.js';
 import { loadFile, ACCEPT } from './ui/fileLoad.js';
 import { renderWeek } from './ui/week.js';
+import { renderLive } from './ui/liveView.js';
 import { renderRoutePanel } from './ui/routePanel.js';
 import { renderDrivers } from './ui/driversView.js';
 import { renderFamilies } from './ui/familiesView.js';
@@ -106,6 +107,7 @@ export const app = {
 function renderSidebar() {
   const nav = [
     ['week', 'This week', hasWeek() ? state.routes.length : ''],
+    ['live', 'Live', ''],
     ['families', 'New families', state.families.list.filter((f) => !f.weeks.length || f.weeks.includes(state.fileName)).length || ''],
     ['drivers', 'Drivers', state.drivers.length || ''],
     ['settings', 'Settings', ''],
@@ -185,7 +187,7 @@ export function render() {
   closePicker();
   renderSidebar();
   renderTopbar();
-  const views = { week: renderWeek, families: renderFamilies, drivers: renderDrivers, settings: renderSettings, columns: renderColumns };
+  const views = { week: renderWeek, live: renderLive, families: renderFamilies, drivers: renderDrivers, settings: renderSettings, columns: renderColumns };
   (views[state.view] || renderWeek)(main, app);
   const showPanel = state.view === 'week' && Boolean(state.panelRoute);
   panel.hidden = !showPanel;

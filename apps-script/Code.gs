@@ -10,6 +10,9 @@
  *     the address list (street, town, unit; no names), so every coordinator
  *     computer sees the same buildings and knows which addresses are new
  *
+ * The app's Live view reads this week's taps back (action "progress") to show
+ * each route's progress. That read never touches the Contacts tab.
+ *
  * Telling a household: when a driver marks a stop delivered WITH a photo, and that
  * street + unit is on the Contacts tab with "Notify by" filled in, this script
  * emails (free) and/or texts (needs a Twilio account, see docs/DRIVER-APP.md) the
@@ -43,6 +46,7 @@ var WHAT = { start: 'Started route', delivered: 'Delivered', problem: 'Problem',
 var MAX_PHOTO_CHARS = 4000000; // about 3 MB of picture; the app sends about 200 KB
 var NOTIFY_COOLDOWN_HOURS = 24; // one message per address per day, whatever a phone sends
 var RECENT_ROWS = 1500; // how far back the cooldown looks
+var PROGRESS_ROWS = 3000; // how far back the live dashboard looks (a busy week is a few hundred taps)
 
 /** Run once from the Apps Script editor. Creates the key, tabs, folder and file, and prints the key. */
 function setup() {
@@ -80,10 +84,13 @@ function doPost(e) {
   var key = PropertiesService.getScriptProperties().getProperty('KEY');
   if (!key || body.key !== key) return json_({ ok: false, error: 'bad key' });
 
+  // Reads never wait for the lock, so a dashboard asking for progress can't hold up a driver's tap.
+  if (body.action === 'ping') return json_({ ok: true });
+  if (body.action === 'progress') return json_(progress_(body));
+
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    if (body.action === 'ping') return json_({ ok: true });
     if (body.action === 'checkin') return json_(checkin_(body.event));
     if (body.action === 'sync') return json_(sync_(body));
     return json_({ ok: false, error: 'unknown action' });
@@ -371,6 +378,107 @@ function normUnit_(unit) {
   u = u.replace(/^(?:APT|APARTMENT|UNIT|STE|SUITE|RM|ROOM|LOT|SITE|TRLR|TRAILER|SPC|SPACE)\.?\s*/, '');
   u = u.replace(/^#\s*/, '').replace(/\s+/g, '').replace(/[.,]/g, '');
   return u.replace(/^0+(?=\d)/, '');
+}
+
+// ---------- live progress (read only) ----------
+
+/**
+ * This week's taps for the app's Live view: body.week ('2026-12-07', the Monday the
+ * driver app labels taps with) and optionally body.day ('Tuesday').
+ * Reads only the Deliveries tab, and only its last PROGRESS_ROWS rows. Never the Contacts tab,
+ * and never writes: it does not even add a missing tab or heading. Takes no lock (see doPost).
+ */
+function progress_(body) {
+  var week = String(body.week || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return { ok: false, error: 'bad week' };
+  var day = String(body.day || '').trim().toLowerCase();
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(DELIVERY_SHEET);
+  var out = { ok: true, week: week, day: body.day ? String(body.day) : '', taps: [], scanned: 0, truncated: false, now: new Date().toISOString() };
+  if (!sheet) return out;
+  var last = sheet.getLastRow();
+  if (last < 2) return out;
+  var first = Math.max(2, last - PROGRESS_ROWS + 1);
+  // Sheets made before "Family notified" existed have 16 columns; read what is there.
+  var width = Math.min(NOTIFIED_COL, typeof sheet.getLastColumn === 'function' ? Math.max(sheet.getLastColumn(), EVENT_ID_COL) : NOTIFIED_COL);
+  var rows = sheet.getRange(first, 1, last - first + 1, width).getValues();
+  out.scanned = rows.length;
+  var tz = sheetTimeZone_();
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (dayText_(r[2], tz) !== week) continue;
+    if (day && cellText_(r[3], tz).toLowerCase() !== day) continue;
+    var note = width >= NOTIFIED_COL ? cellText_(r[NOTIFIED_COL - 1], tz) : '';
+    out.taps.push({
+      received: timeText_(r[0]),
+      at: timeText_(r[1]),
+      week: week,
+      day: cellText_(r[3], tz),
+      route: cellText_(r[4], tz),
+      stop: cellText_(r[5], tz),
+      street: cellText_(r[6], tz),
+      unit: cellText_(r[7], tz),
+      building: cellText_(r[8], tz),
+      bags: cellText_(r[9], tz),
+      type: typeOf_(r[10]),
+      what: cellText_(r[10], tz),
+      problem: cellText_(r[11], tz),
+      note: cellText_(r[12], tz),
+      photo: photoId_(r[13]),
+      hasPhoto: !!r[13],
+      device: cellText_(r[14], tz),
+      id: cellText_(r[15], tz),
+      notified: answerOf_(note),
+      notifiedText: scrub_(note),
+    });
+  }
+  // The oldest row read is still this week: older taps of this week may be further up.
+  out.truncated = first > 2 && rows.length > 0 && dayText_(rows[0][2], tz) === week;
+  return out;
+}
+
+function sheetTimeZone_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return (ss && typeof ss.getSpreadsheetTimeZone === 'function' && ss.getSpreadsheetTimeZone()) || Session.getScriptTimeZone();
+}
+
+// Sheets turns some typed text into numbers or dates ("2026-12-07", "101"). Read them back as the app wrote them.
+function cellText_(v, tz) {
+  if (isDate_(v)) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  var s = v == null ? '' : String(v);
+  return s.charAt(0) === "'" ? s.slice(1) : s;
+}
+
+function dayText_(v, tz) {
+  return cellText_(v, tz).slice(0, 10);
+}
+
+function timeText_(v) {
+  if (isDate_(v)) return isNaN(v.getTime()) ? '' : v.toISOString();
+  return cellText_(v, '');
+}
+
+function isDate_(v) {
+  return Object.prototype.toString.call(v) === '[object Date]';
+}
+
+function typeOf_(what) {
+  var w = String(what || '');
+  for (var k in WHAT) if (WHAT[k] === w) return k;
+  return '';
+}
+
+/** The Drive file id from a photo link the script saved. Nothing else from that cell. */
+function photoId_(url) {
+  var m = String(url || '').match(/(?:\/d\/|[?&]id=)([\w-]{10,})/);
+  return m ? m[1] : '';
+}
+
+/** "Family notified" can carry an error from Google or Twilio: keep anything that looks like an address or number out. */
+function scrub_(note) {
+  return String(note || '')
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email]')
+    .replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]')
+    .slice(0, 200);
 }
 
 // ---------- shared complexes and pins ----------
