@@ -27,11 +27,11 @@
 .tour-btns { display: flex; gap: 6px; }
 .tour-btn { border: 1px solid #d0d7de; background: #fff; color: #1f2328; border-radius: 8px; padding: 6px 12px; font: inherit; font-weight: 600; cursor: pointer; }
 .tour-btn:disabled { opacity: .4; cursor: default; }
-.tour-btn.primary { background: #c8102e; border-color: #c8102e; color: #fff; }
+.tour-btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .tour-btn:focus-visible, .tour-x:focus-visible { outline: 3px solid #f5b301; outline-offset: 2px; }
 .tour-dots { display: flex; gap: 4px; margin-top: 10px; }
 .tour-dots i { flex: 1; height: 3px; border-radius: 2px; background: #e5e7eb; }
-.tour-dots i.on { background: #c8102e; }
+.tour-dots i.on { background: var(--brand); }
 .tour-zoomed { transition: transform .45s cubic-bezier(.2,.8,.2,1); will-change: transform; }
 #app { transition: transform .45s cubic-bezier(.2,.8,.2,1); }
 @media (prefers-reduced-motion: reduce) { .tour-hole, .tour-card, .tour-zoomed, #app { transition: none !important; } }

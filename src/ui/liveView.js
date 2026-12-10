@@ -476,7 +476,7 @@ function drawMap() {
   v.layer.clearLayers();
   const colors = {
     pending: cssVar('--live-pending', '#a1a1aa'),
-    delivered: cssVar('--live-delivered', '#1f7a3d'),
+    delivered: cssVar('--live-delivered', '#2b8034'),
     problem: cssVar('--live-problem', '#c27803'),
     line: cssVar('--live-line', '#6b6b73'),
     strong: cssVar('--text', '#18181b'),
