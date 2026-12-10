@@ -10,7 +10,7 @@ body.demo .app { height: calc(100vh - var(--demo-bar)); }
 .demo-actions { display: flex; gap: 6px; margin-left: auto; }
 .demo-btn { border: 1px solid #4b5563; background: #374151; color: #f9fafb; border-radius: 7px; padding: 5px 10px; font: inherit; font-weight: 600; cursor: pointer; }
 .demo-btn:hover { background: #4b5563; }
-.demo-btn.primary { background: #c8102e; border-color: #c8102e; }
+.demo-btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .demo-btn.quiet { background: transparent; }
 .demo-btn:focus-visible { outline: 3px solid #f5b301; outline-offset: 1px; }
 .demo-count:not(:empty) { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 3px; border-radius: 9px; background: #f5b301; color: #1f2937; font-size: 11px; line-height: 18px; text-align: center; }

@@ -12,7 +12,7 @@ body {
   font-feature-settings: 'tnum' 1; /* tabular numerals for counts everywhere */
 }
 h1, h2, h3, h4, p { margin: 0; }
-h1 { font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.01em; }
+h1 { font-family: var(--font-display); font-size: var(--fs-title); font-weight: 700; color: var(--brand); }
 h2 { font-size: 15px; font-weight: 600; }
 h3 { font-size: var(--fs); font-weight: 600; }
 a { color: inherit; }
@@ -40,8 +40,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .btn:hover:not(:disabled) { background: var(--bg-hover); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-primary { background: var(--red); border-color: var(--red); color: var(--on-red); }
-.btn-primary:hover:not(:disabled) { background: var(--red-hover); border-color: var(--red-hover); }
+.btn-primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.btn-primary:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
 .btn-outline, .btn-pill, .btn-accent { /* older names used by the map screens */ }
 .btn-small { height: 26px; padding: 0 10px; font-size: 12px; }
 .btn-quiet { border-color: transparent; background: transparent; }
@@ -69,12 +69,12 @@ select { cursor: pointer; }
 .app { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); height: 100vh; }
 .app.has-panel { grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--panel); }
 .sidebar { border-right: 1px solid var(--border); background: var(--bg-subtle); display: flex; flex-direction: column; padding: 0 8px 12px; gap: 2px; min-width: 0; }
-.logo { display: flex; align-items: baseline; gap: 8px; height: var(--topbar); flex: none; margin: 0 -8px 8px; padding: 0 16px; border-bottom: 1px solid var(--border); line-height: var(--topbar); text-decoration: none; white-space: nowrap; }
-.logo-word { color: var(--red); font-weight: 700; letter-spacing: 0.06em; }
-.logo-sub { color: var(--text-muted); font-size: 13px; }
+.logo { display: flex; align-items: center; gap: 10px; height: var(--topbar); flex: none; margin: 0 -8px 8px; padding: 0 16px; border-bottom: 1px solid var(--border); line-height: var(--topbar); text-decoration: none; white-space: nowrap; }
+.logo-img { display: block; height: 40px; width: auto; }
+.logo-sub { font-family: var(--font-display); color: var(--brand); font-size: 14px; line-height: 1.15; }
 .nav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 30px; padding: 0 8px; border-radius: var(--r); color: var(--text-muted); text-decoration: none; border: 0; background: none; cursor: pointer; text-align: left; font-size: 13px; width: 100%; }
 .nav-item:hover { background: var(--bg-hover); color: var(--text); }
-.nav-item[aria-current='page'] { background: var(--bg-selected); color: var(--text); font-weight: 500; }
+.nav-item[aria-current='page'] { background: var(--bg-selected); color: var(--brand); font-weight: 600; box-shadow: inset 3px 0 0 var(--brand-light); }
 .nav-item .count { font-size: var(--fs-small); color: var(--text-faint); }
 .sidebar-foot { margin-top: auto; padding: 8px; font-size: var(--fs-small); color: var(--text-faint); }
 .menu-toggle { display: none; }
@@ -186,7 +186,7 @@ table.grid { width: 100%; border-collapse: collapse; font-size: var(--fs-table);
 .stop .line { grid-column: 2 / -1; color: var(--text-muted); }
 .stop .line.diet { color: var(--text); white-space: pre-line; }
 .stop .line.notes { white-space: pre-line; }
-.stop .newfam { grid-column: 2 / -1; font-weight: 600; color: var(--red); }
+.stop .newfam { grid-column: 2 / -1; font-weight: 600; color: var(--brand); }
 .stop .tools { grid-column: 2 / -1; display: flex; gap: 12px; flex-wrap: wrap; font-size: var(--fs-small); margin-top: 2px; }
 .stop .unit { font-weight: 600; color: var(--text); }
 .stop .bldg-tag { font-weight: 600; }
@@ -321,7 +321,7 @@ details.more > summary::-webkit-details-marker { display: none; }
 .addr-list label { display: flex; gap: 8px; align-items: center; }
 .pill-marker { background: var(--bg); color: var(--text); border: 1px solid var(--text); border-radius: var(--r-sm); padding: 1px 6px; font-weight: 600; font-size: 12px; white-space: nowrap; transform: translate(-50%, -130%); display: inline-block; }
 .pill-marker.active { background: var(--text); color: var(--bg); }
-.pin-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--red); border: 2px solid #fff; transform: translate(-50%, -50%); }
+.pin-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--brand); border: 2px solid #fff; transform: translate(-50%, -50%); }
 .leaflet-container { font-family: var(--font); }
 .leaflet-div-icon { background: none; border: 0; }
 
@@ -363,7 +363,7 @@ details.more > summary::-webkit-details-marker { display: none; }
 }
 
 /* New families: preview a route, then the activated list */
-.flag-new { color: var(--red); font-weight: 600; }
+.flag-new { color: var(--brand); font-weight: 600; }
 .families .fam-h { font-size: 14px; font-weight: 600; margin: 20px 0 8px; }
 .families .fam-h:first-of-type { margin-top: 4px; }
 .fam-form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }

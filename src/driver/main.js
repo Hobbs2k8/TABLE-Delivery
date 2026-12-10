@@ -13,6 +13,8 @@
 // sheet can also tell the household (email or text). This page never holds a household's contact details.
 
 import 'leaflet/dist/leaflet.css';
+import '@fontsource/arvo/latin-400.css';
+import '@fontsource/arvo/latin-700.css';
 import '../styles/tokens.css';
 import './driver.css';
 import { decodePayload, stopsFromPayload, navigateUrl, makeEvent, routeKey, PROBLEM_REASONS } from '../lib/checkin.js';
@@ -271,7 +273,7 @@ function homeHtml() {
     })
     .join('');
   return `<div class="d-page">
-    <header class="d-home-head"><span class="d-logo" aria-hidden="true">T</span><div><h1>TABLE driver</h1><p class="d-muted">Your routes are saved on this phone, so they open with no signal.</p></div></header>
+    <header class="d-home-head"><img class="d-logo logo-light" src="${import.meta.env.BASE_URL}table-logo.png" alt="" width="77" height="44" /><img class="d-logo logo-dark" src="${import.meta.env.BASE_URL}table-logo-dark.png" alt="" width="77" height="44" /><div><h1>TABLE driver</h1><p class="d-muted">Your routes are saved on this phone, so they open with no signal.</p></div></header>
     ${
       routes
         ? `<h2 class="d-h2">My routes</h2><ul class="d-list">${routes}</ul>`

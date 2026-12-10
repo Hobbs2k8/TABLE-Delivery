@@ -1,27 +1,31 @@
-/* Design tokens. Neutral, dense, calm. TABLE red only for the logo mark and
-   the single primary action on a view. Change colors here, not in app.css. */
+/* Design tokens. Dense and calm, in TABLE's own colors (tablenc.org):
+   blue #145698 for the single primary action on a view, light blue #88d1ed
+   from the logo's table for soft highlights, and their green for "done".
+   Change colors here, not in app.css. */
 
 :root {
+  --font-display: 'Arvo', Georgia, 'Times New Roman', serif; /* TABLE's heading font, bundled (no font CDN) */
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   --bg: #ffffff;
-  --bg-subtle: #fafafa;
-  --bg-hover: #f4f4f5;
-  --bg-selected: #f0f0f2;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --text: #18181b;
-  --text-muted: #6b6b73;
-  --text-faint: #a1a1aa;
+  --bg-subtle: #f6f9fb;
+  --bg-hover: #edf3f8;
+  --bg-selected: #e4eef6;
+  --border: #e0e6ec;
+  --border-strong: #cbd5df;
+  --text: #2a2727; /* TABLE's warm charcoal, a shade darker for small text */
+  --text-muted: #625c5c;
+  --text-faint: #a39d9d;
 
-  --red: #c8102e; /* TABLE red */
-  --red-hover: #a50d26;
-  --on-red: #ffffff;
+  --brand: #145698; /* TABLE blue */
+  --brand-hover: #0f447a;
+  --on-brand: #ffffff;
+  --brand-light: #88d1ed; /* the table in TABLE's logo */
   --warn: #9a5b00; /* quiet flags: text only */
-  --ok: #1f7a3d;
-  --danger: #b42318;
-  --focus: #18181b;
+  --ok: #2b8034; /* TABLE green, darkened for text */
+  --danger: #c0303b;
+  --focus: #145698;
 
   --r: 6px;
   --r-sm: 4px;
@@ -44,63 +48,74 @@
   --r-pill: var(--r);
   --shadow-sm: none;
   --shadow-md: none;
-  --accent-strong: var(--red-hover);
+  --accent-strong: var(--brand-hover);
   --surface: var(--bg);
   --bg-soft: var(--bg-subtle);
   --text-strong: var(--text);
   --primary: var(--text);
   --primary-text: var(--bg);
-  --accent: var(--red);
-  --accent-soft: #fbeaec;
+  --accent: var(--brand);
+  --accent-soft: #e6f4fb;
   --warn-soft: #fff7e6;
   --warn-border: #f1d6a6;
-  --ok-soft: #eaf5ee;
+  --ok-soft: #e8f5e9;
   color-scheme: light;
+}
+
+/* The logo has a light and a dark version (dark: white lettering). */
+.logo-dark { display: none !important; }
+:root[data-theme='dark'] .logo-light { display: none !important; }
+:root[data-theme='dark'] .logo-dark { display: block !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .logo-light { display: none !important; }
+  :root:not([data-theme='light']) .logo-dark { display: block !important; }
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #0e0e10;
-    --bg-subtle: #141416;
-    --bg-hover: #1c1c1f;
-    --bg-selected: #222226;
-    --border: #2a2a2e;
-    --border-strong: #3a3a3f;
-    --text: #ededef;
-    --text-muted: #a0a0a8;
-    --text-faint: #6b6b73;
-    --red: #e0314a;
-    --red-hover: #f04a61;
+    --bg: #0d1218;
+    --bg-subtle: #121921;
+    --bg-hover: #19222d;
+    --bg-selected: #1f2a37;
+    --border: #25303c;
+    --border-strong: #34414f;
+    --text: #e9eef3;
+    --text-muted: #9ca8b4;
+    --text-faint: #65717d;
+    --brand: #6cbbea;
+    --brand-hover: #8fcdf1;
+    --on-brand: #07121d;
     --warn: #e0a84a;
-    --ok: #5cc785;
-    --danger: #ff7b6b;
-    --focus: #ededef;
-    --accent-soft: #3a1d23;
+    --ok: #6ccb73;
+    --danger: #ff7b7f;
+    --focus: #8fcdf1;
+    --accent-soft: #12283a;
     --warn-soft: #2a2110;
     --warn-border: #5a4316;
-    --ok-soft: #13291c;
+    --ok-soft: #13291a;
     color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  --bg: #0e0e10;
-  --bg-subtle: #141416;
-  --bg-hover: #1c1c1f;
-  --bg-selected: #222226;
-  --border: #2a2a2e;
-  --border-strong: #3a3a3f;
-  --text: #ededef;
-  --text-muted: #a0a0a8;
-  --text-faint: #6b6b73;
-  --red: #e0314a;
-  --red-hover: #f04a61;
+  --bg: #0d1218;
+  --bg-subtle: #121921;
+  --bg-hover: #19222d;
+  --bg-selected: #1f2a37;
+  --border: #25303c;
+  --border-strong: #34414f;
+  --text: #e9eef3;
+  --text-muted: #9ca8b4;
+  --text-faint: #65717d;
+  --brand: #6cbbea;
+  --brand-hover: #8fcdf1;
+  --on-brand: #07121d;
   --warn: #e0a84a;
-  --ok: #5cc785;
-  --danger: #ff7b6b;
-  --focus: #ededef;
-  --accent-soft: #3a1d23;
+  --ok: #6ccb73;
+  --danger: #ff7b7f;
+  --focus: #8fcdf1;
+  --accent-soft: #12283a;
   --warn-soft: #2a2110;
   --warn-border: #5a4316;
-  --ok-soft: #13291c;
+  --ok-soft: #13291a;
   color-scheme: dark;
 }

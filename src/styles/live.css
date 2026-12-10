@@ -50,7 +50,7 @@
 .live-driver.finished::after { border-top-color: var(--live-delivered); }
 .live-driver.quiet { background: var(--live-problem); }
 .live-driver.quiet::after { border-top-color: var(--live-problem); }
-.live-driver.selected { outline: 2px solid var(--red); outline-offset: 1px; }
+.live-driver.selected { outline: 2px solid var(--brand); outline-offset: 1px; }
 .leaflet-marker-icon:focus-visible .live-driver { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .live-side { border-left: 1px solid var(--border); overflow: auto; min-height: 0; background: var(--bg); }
