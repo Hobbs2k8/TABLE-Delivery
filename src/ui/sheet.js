@@ -1,6 +1,7 @@
 // The printed driver sheet: header, QR codes, numbered stop table.
 // Paper only; the on-screen route view is ui/routePanel.js.
 
+import { packetText } from '../lib/newFamilies.js';
 import QRCode from 'qrcode';
 import { html, raw } from './dom.js';
 import { deliveryDate } from '../lib/drivers.js';
@@ -80,7 +81,7 @@ export function renderSheet(route) {
         <td class="addr-cell">
           <div class="addr">${s.street}</div>
           <div class="town">${s.city}</div>
-          ${s.newFamily ? html`<div class="newfam">New family: welcome packet${s.language && !/^english$/i.test(s.language) ? ` (${s.language})` : ''}</div>` : ''}
+          ${s.newFamily ? html`<div class="newfam">New family · ${packetText(s.language)}</div>` : ''}
         </td>
         <td>${aptCell(s)}</td>
         <td class="bags">${regular}</td>

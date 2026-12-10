@@ -18,6 +18,11 @@ For TABLE staff. Five minutes most weeks.
 6. **Print**: the red **Print** button prints the day's routes (or the ticked ones).
 7. **Text a driver**: click a route, then **Copy message to driver** and paste it into a text. The message has the Google Maps link and a **Driver app** link (map, next stop, delivery photos). Printed sheets have the same app as a QR code. See [DRIVER-APP.md](DRIVER-APP.md).
 
+## New families
+
+- **Before activating a family**: **New families** → type their address → **Preview route** shows the route and day they'd get. It doesn't add them to anything. Tell the family their day.
+- **After the call**: click **Activate on [route]**, then add them in TABLE's system as usual. Their first delivery is flagged **New family · Welcome packet: [language]** on the printed sheet and the driver's phone. No separate list to cross-check. Details: [NEW-FAMILIES.md](NEW-FAMILIES.md).
+
 ## Good to know
 
 - **Warnings** (top bar): problems found reading the file, such as a household in MASTER that isn't on a route sheet. Click to see the list.

@@ -22,6 +22,7 @@ export async function makeBackup() {
     schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     drivers: local.loadDrivers(),
+    newFamilies: local.loadFamilies(), // addresses only, no names
     assignments: local.loadAssignments(),
     preferences: { ...local.loadUi(), perLink, routeRules },
     complexes,
@@ -87,6 +88,13 @@ export async function restoreBackup(data) {
     local.saveAssignments(data.assignments);
   } else if (data.assignments?.byRoute && !local.loadAssignments().weekId) {
     local.saveAssignments(data.assignments);
+  }
+  // Activated new families: keep this browser's, add the backup's (by door).
+  if (data.newFamilies && Array.isArray(data.newFamilies.list)) {
+    const mine = local.loadFamilies();
+    const doors = new Set(mine.list.map((f) => f.door));
+    const added = data.newFamilies.list.filter((f) => f && f.id && f.door && !doors.has(f.door));
+    local.saveFamilies({ flagWeeks: mine.list.length ? mine.flagWeeks : data.newFamilies.flagWeeks || mine.flagWeeks, list: [...mine.list, ...added] });
   }
   if (data.preferences) {
     if (data.preferences.day) local.saveUi({ day: data.preferences.day });

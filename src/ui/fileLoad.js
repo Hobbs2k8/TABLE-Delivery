@@ -64,7 +64,7 @@ export async function loadStops(app) {
     ...skipped.map((r) => ({ kind: 'skipped', route: '', text: `Row ${r.rowNumber}: ${r.reason}, left out` })),
   ];
   state.rows = []; // the raw rows aren't needed any more
-  state.lookups = hasRoutes ? new Map() : await cachedPoints(state.baseStops).catch(() => new Map());
+  state.lookups = await cachedPoints(state.baseStops).catch(() => new Map()); // points this browser already found (no network)
   recompute();
   persistWeek();
   await saveAddressList(); // new doors go on the address list (only once it's started)

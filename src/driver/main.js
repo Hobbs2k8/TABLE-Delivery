@@ -83,6 +83,9 @@ function deviceId() {
 const routeHash = (key) => `#/r/${encodeURIComponent(key)}`;
 const stopHash = (key, n) => `${routeHash(key)}/s/${n}`;
 const timeText = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+// Language on every stop; the welcome-packet line on a new family's first deliveries.
+const langText = (s) => (s.language ? ` · ${esc(s.language)}` : '');
+const packetHtml = (s) => (s.newFamily ? `<span class="d-packet">New family · Welcome packet: ${s.language ? esc(s.language) : 'language not listed, ask TABLE'}</span>` : '');
 const whereText = (s) => [s.unit && `Apt ${s.unit}`, s.building && buildingText(s.building)].filter(Boolean).join(' · ');
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -314,7 +317,7 @@ function listHtml() {
       const where = whereText(s);
       return `<li><a class="d-stop ${st}${next === s ? ' next' : ''}" href="${stopHash(S.key, s.number)}">
         <span class="d-num">${esc(s.number)}</span>
-        <span class="d-addr"><strong>${esc(s.street)}</strong>${where ? `<span class="d-where">${esc(where)}</span>` : ''}<span class="d-muted">${esc(s.city)}${s.bags !== '' ? ` · ${plural(Number(s.bags), 'bag')}` : ''}</span></span>
+        <span class="d-addr"><strong>${esc(s.street)}</strong>${where ? `<span class="d-where">${esc(where)}</span>` : ''}<span class="d-muted">${esc(s.city)}${s.bags !== '' ? ` · ${plural(Number(s.bags), 'bag')}` : ''}${langText(s)}</span>${packetHtml(s)}</span>
         ${statusBadge(s) || (hasPoint(s) ? `<span class="d-muted" data-dist="${s.lat},${s.lng}"></span>` : '')}
       </a></li>`;
     })
@@ -394,7 +397,7 @@ function nextHtml() {
   const near = nearby && nearby.place !== place && nearby.place.stops.some((s) => !S.statuses.has(s.number)) ? nearby.place : null;
   return `<div class="d-next">
     <div class="d-next-head"><span class="d-num">${esc(next.number)}</span>
-      <div class="d-addr"><strong>${esc(next.street)}</strong>${where ? `<span class="d-where">${esc(where)}</span>` : ''}<span class="d-muted">${esc(next.city)}${next.bags !== '' ? ` · ${plural(Number(next.bags), 'bag')}` : ''}</span></div>
+      <div class="d-addr"><strong>${esc(next.street)}</strong>${where ? `<span class="d-where">${esc(where)}</span>` : ''}<span class="d-muted">${esc(next.city)}${next.bags !== '' ? ` · ${plural(Number(next.bags), 'bag')}` : ''}${langText(next)}</span>${packetHtml(next)}</div>
       ${hasPoint(next) ? `<span class="d-dist" data-dist="${next.lat},${next.lng}"></span>` : ''}
     </div>
     ${next.note ? `<p class="d-hint">${esc(next.note)}</p>` : ''}
@@ -455,6 +458,8 @@ function sheetHtml() {
       <p>${esc(s.city)}</p>
       ${where ? `<p class="d-where big">${esc(where)}</p>` : ''}
       <p>${s.bags !== '' ? `<strong>${plural(Number(s.bags), 'bag')}</strong>` : ''} ${dist}</p>
+      ${s.language ? `<p class="d-muted">Language: ${esc(s.language)}</p>` : ''}
+      ${packetHtml(s)}
       ${s.note ? `<p class="d-hint">${esc(s.note)}</p>` : ''}
       ${place && place.stops.length > 1 ? `<p class="d-muted small">Also at ${esc(place.label ? buildingText(place.label) : 'this spot')}:</p>${chipsHtml(place, s.number)}` : ''}
       <div class="d-row">

@@ -87,6 +87,7 @@ export function renderSettings(main, app) {
       const r = await restoreBackup(JSON.parse(await file.text()));
       state.drivers = local.loadDrivers();
       state.weekAssign = local.loadAssignments();
+      state.families = local.loadFamilies();
       await app.reloadPlaces();
       toast(`Imported ${plural(r.drivers, 'driver')}, ${plural(r.complexes, 'complex', 'complexes')}, ${plural(r.pins, 'pin')}.`);
     } catch (err) {

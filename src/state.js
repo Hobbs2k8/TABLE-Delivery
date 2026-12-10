@@ -11,6 +11,7 @@ import { DEFAULT_RULES, estimateMinutes } from './lib/makeRoutes.js';
 import { checkWeek, doorPins } from './lib/addressBook.js';
 import { weekOf } from './lib/checkin.js';
 import { prefill, routeStatus, doubleBooked } from './lib/drivers.js';
+import { matchStops, noteWeek, isFlagged } from './lib/newFamilies.js';
 import * as local from './store/local.js';
 
 export const state = {
@@ -40,6 +41,7 @@ export const state = {
   // ---- people ----
   drivers: [],
   weekAssign: { weekId: '', byRoute: {} }, // this week only
+  families: { flagWeeks: 1, list: [] }, // activated new families (lib/newFamilies.js), flagged on their first deliveries
   // ---- UI ----
   day: 'all',
   selected: new Set(), // route ids
@@ -64,7 +66,7 @@ export const weekId = () => state.fileName || '';
 export function recompute() {
   const base = state.baseStops.map((s) => (state.assignments.has(s.id) ? { ...s, ...state.assignments.get(s.id) } : s));
   const doors = doorPins(state.addressBook);
-  state.stops = resolveStops(base, { complexes: state.complexes, pins: state.pins, doors });
+  state.stops = flagNewFamilies(resolveStops(base, { complexes: state.complexes, pins: state.pins, doors }));
   const week = checkWeek(state.stops, state.addressBook, weekOf());
   const freshIds = new Set(week.fresh.map((s) => s.id));
   state.fresh = state.stops.filter((s) => freshIds.has(s.id));
@@ -114,6 +116,33 @@ export function recompute() {
   const ids = new Set(state.routes.map((r) => r.id));
   state.selected = new Set([...state.selected].filter((id) => ids.has(id)));
   if (state.panelRoute && !ids.has(state.panelRoute)) state.panelRoute = null;
+}
+
+/**
+ * Families staff activated after a route preview: note that their door is in
+ * this week's file, and flag their stop for the welcome packet on their first
+ * deliveries (TABLE's own "New Family" note in the file flags it too).
+ */
+function flagNewFamilies(stops) {
+  const week = weekId();
+  if (!week || !state.families.list.length) return stops;
+  const matched = matchStops(stops, state.families.list);
+  if (!matched.size) return stops;
+  const list = noteWeek(state.families.list, week, new Set([...matched.values()].map((f) => f.id)));
+  if (list !== state.families.list) {
+    state.families = { ...state.families, list };
+    local.saveFamilies(state.families);
+  }
+  const byId = new Map(list.map((f) => [f.id, f]));
+  return stops.map((s) => {
+    const f = matched.get(s.id) && byId.get(matched.get(s.id).id);
+    if (!f) return s;
+    return isFlagged(f, week, state.families.flagWeeks) ? { ...s, familyId: f.id, newFamily: true, newFamilyActivated: true } : { ...s, familyId: f.id };
+  });
+}
+
+export function saveFamilies() {
+  local.saveFamilies(state.families);
 }
 
 /** Delivery days that have routes, in week order, with totals for the table footer. */

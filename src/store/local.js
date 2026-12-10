@@ -13,6 +13,7 @@ export const KEYS = {
   drivers: 'drivers', // [{ id, name, phone, notes, usualRoutes: ['01a'], usualDays: ['Tuesday'] }]
   assign: 'assign', // { weekId, byRoute: { routeId: driverId | null } }
   ui: 'ui', // { day }
+  families: 'families', // { flagWeeks, list: [activated family, see lib/newFamilies.js] }
 };
 
 const listeners = new Set();
@@ -103,3 +104,16 @@ export function saveWeek(w) {
 
 export const loadUi = () => ({ day: 'all', ...load(KEYS.ui, {}) });
 export const saveUi = (ui) => save(KEYS.ui, ui);
+
+// ---- New families (activated after a route preview) ----
+
+export function loadFamilies() {
+  const v = load(KEYS.families, null);
+  const flagWeeks = Number.isInteger(v?.flagWeeks) && v.flagWeeks > 0 ? v.flagWeeks : 1;
+  const list = Array.isArray(v?.list) ? v.list.filter((f) => f && f.id && f.door).map((f) => ({ ...f, weeks: Array.isArray(f.weeks) ? f.weeks : [] })) : [];
+  return { flagWeeks, list };
+}
+
+export function saveFamilies(families) {
+  return save(KEYS.families, { flagWeeks: families.flagWeeks, list: families.list });
+}
