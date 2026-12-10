@@ -24,7 +24,7 @@ No accounts, no server, no API keys. Runs entirely in the browser.
 **Live app:** https://hobbs2k8.github.io/TABLE-Delivery/
 **Picture walkthrough:** https://hobbs2k8.github.io/TABLE-Delivery/walkthrough.html ([source](public/walkthrough.html)). Note: it still shows the earlier wizard layout; retake the screenshots with `npm run walkthrough:shots` after updating the script for the new screens.
 Staff instructions: **[docs/MONDAY-GUIDE.md](docs/MONDAY-GUIDE.md)**.
-**Demo for testers:** the same app with a made-up week, a pretend Google Sheet and a guided click-and-zoom tour, built with `npm run build:demo`. Nothing is sent to anyone. See **[docs/DEMO.md](docs/DEMO.md)**.
+**Demo for testers:** the same app with a made-up week, a pretend Google Sheet and a guided click-and-zoom tour, at https://hobbs2k8.github.io/TABLE-Delivery/demo/. Nothing is sent to anyone. See **[docs/DEMO.md](docs/DEMO.md)**.
 
 ---
 
@@ -84,7 +84,7 @@ Try it with **"Try it with made-up sample data"** on the upload page, or upload 
 
 `vite.config.js` uses `base: './'` so the build works from any sub-path.
 
-**The demo** is a separate static site: `npm run build:demo` and host `dist-demo/` at its own address (or a sub-folder), so testers never land on the real app. It is not part of the Pages workflow.
+**The demo** is published by the same workflow at `/demo/` (https://hobbs2k8.github.io/TABLE-Delivery/demo/). It keeps its own storage, so it never touches the real app's data in the same browser. To host it elsewhere: `npm run build:demo` and serve `dist-demo/`.
 
 ## How it's organized
 
