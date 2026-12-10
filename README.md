@@ -5,9 +5,10 @@ A free web app for TABLE's weekly food deliveries (Orange County, NC). The volun
 - reads TABLE's **Current Numbers** workbook as-is (the per-route sheets are the stop list; MASTER adds days and family last names) or a Routific export
 - **This week**: one table of routes (Tue / Wed / Thu / All) with inline driver assignment, bulk print / copy / swap, day totals, and a detail panel per route
 - **New families**: preview which route and day a prospective family would get without adding them to any route, activate them after the call, and their first delivery is flagged "New family · Welcome packet: [language]" on the printed sheet, the route panel and the driver's phone. Guide and demo script: [docs/NEW-FAMILIES.md](docs/NEW-FAMILIES.md)
-- **Drivers**: saved usual routes and days pre-fill each new week; this week's changes never touch a saved preference unless you click *Make usual*
+- **Drivers**: saved usual routes and days pre-fill each new week; this week's changes never touch a saved preference unless you click *Make usual*. When no route matches a driver's usual one (TABLE renamed routes, or they were made fresh), the driver gets the route most like the one they drove last time if at least half the stops are the same ("Most like Sam's last route: 8 of 10 stops the same"); below that it is only suggested in the driver picker. The Drivers view shows when each driver last drove
 - global search (`/` or ⌘K): routes, addresses, family last names, drivers
 - **makes the routes** when the file has none: start at TABLE, ≤30 bags, <2 hours, no drive back, spread over Tue/Wed/Thu (optional: most stops per route, e.g. 10 so each route is one Maps link)
+- **keeps routes the same week to week**: the app remembers each week's routes by door (street, town, unit; no names). When the next file has no routes, **Keep last week's routes** (the default) leaves every household on its route, same name, day and stop order; households that left are dropped, new ones go where they add the least driving within the limits, and only households that fit nowhere get new routes (with numbers no earlier week used). A household the file moves to another day moves to a route on that day. Routes now over a limit, or left nearly empty, are flagged with *Rebuild this route* / *Move them to …*, never reshuffled on their own. A short summary lists what changed per route ("+2 new, -1 gone"). **Make all routes fresh** re-solves everything, as before
 - a printable sheet per route (QR codes, numbered stops, apt + building labels, regular/special-diet bags, diet notes, language, checkboxes)
 - Google Maps links per route for texting drivers (no app to install)
 - **apartment building locating**: set up a complex once, and every household in it is routed to the right building every week
@@ -45,6 +46,8 @@ Family data (names, phones, unit numbers) must **never** leave the browser.
 Route making itself calls no outside service: drive times are estimated from distance. Ask TABLE before using the household lookup with real families; pinning households by hand (or a file with latitude/longitude) avoids it.
 
 The address list is stored in this browser (IndexedDB) once the coordinator clicks **Start the address list**: street, town, ZIP, unit, first/last week seen, reviewed yes/no, and a pin if someone dropped one. Never names, phones, notes or diet details.
+
+The route memory is stored in this browser (IndexedDB settings, `routeMemory`) and in the JSON backup: for each of the last 8 delivery weeks, the file name and each route's name, day, stop order as door keys (street, town or ZIP, unit) and the id of the driver who had it. Never names, phones, notes or diet details. It is not sent to TABLE's Apps Script.
 
 That's it. Only files in `src/services/`, `src/store/sync.js` and `src/driver/` (plus the driver app's service worker, `public/driver-sw.js`, which only fetches the app's own files and map tiles) may call `fetch` to another site. A driver's GPS position is used on the phone and is never sent anywhere. The uploaded file is parsed in the browser. The parsed week (households, diet notes, last names), drivers (names, phones) and assignments are saved in **this browser's localStorage** (`src/store/local.js`) so the app reopens where it was; they are never sent anywhere, and Settings → Clear all data removes them. Saved complexes/pins contain street addresses, building pins and unit *rules*, never names. Printed sheets carry no household names or phone numbers. The activated new-families list (street, unit, town, the route/day staff told the family; no names) is in localStorage too. The driver link carries each stop's language and the welcome-packet flag in its #fragment, which browsers never send to the web host; check-in taps don't include them.
 
@@ -86,10 +89,13 @@ src/
     columns.js        column auto-detection, header-row finding, rows → households (child rows grouped, pickups skipped)
     routing.js        the route search (from monocoder77/table-route-packets, unchanged)
     makeRoutes.js     route-making input/output: map points, day balancing, clockwise naming, time estimates
-    routeWorker.js    runs routing.js off the main thread
+    stableRoutes.js   route memory (past weeks' routes by door key) and keeping last week's routes: insert new
+                      households, drop gone ones, flag over-limit / nearly empty routes, driver profiles
+    routeWorker.js    runs routing.js (and keeping routes) off the main thread
     parse.js          CSV (PapaParse, UTF-8 or Windows-1252) / Excel (SheetJS) reading
     tableWorkbook.js  TABLE's workbook: per-route sheets as the stop list, MASTER for days/last names, warnings
-    drivers.js        usual routes, pre-fill, swap, promote, double-booking, delivery dates, driver message
+    drivers.js        usual routes, pre-fill (usual code, then most-like-last-route), swap, promote, double-booking,
+                      delivery dates, driver message
     text.js           plural / number helpers
     complexes.js      detect complexes, resolve each stop to building / pin / address
     unitRules.js      unit → building rules (range, starts/ends with, 1xx pattern, one-off, rest)
@@ -103,9 +109,11 @@ src/
   services/           the ONLY code that talks to the internet (see table above)
   store/
     local.js          localStorage (versioned keys, safe parsing): the week, drivers, assignments, UI prefs
-    db.js             IndexedDB: complexes, pins, address list, settings, cache
-    backup.js         JSON backup export/import + merge (drivers, assignments, preferences, pins, address list)
+    db.js             IndexedDB: complexes, pins, address list, settings (incl. the route memory), cache
+    backup.js         JSON backup export/import + merge (drivers, assignments, preferences, pins, address list,
+                      route memory)
   ui/                 week.js (routes table), routePanel.js (detail), driversView.js, settingsView.js,
+                      routesCard.js (Make routes / Keep last week's routes, change summary), routeMemory.js (saves the memory),
                       columnsView.js (new file layouts), search.js, warnings.js, combobox.js (driver picker),
                       print.js + sheet.js (paper), fileLoad.js, map setup dialogs; dom.js has html`` (auto-escaping)
   styles/             tokens.css (colors, light/dark), app.css, print.css
@@ -120,7 +128,9 @@ sample-data/          fake data only. Never commit real family data (.gitignore 
 
 ### Data flow
 
-`file → readRouteFile → detectColumns (or remembered mapping) → rowsToStops → [Make routes: routingGroups → build → assignmentsFrom] → resolveStops (complexes + pins) → buildRoutes → splitRouteLinks → screens`
+`file → readRouteFile → detectColumns (or remembered mapping) → rowsToStops → [Make routes: routingGroups → build → assignmentsFrom, or Keep last week's routes: pickSource → keepRoutes] → resolveStops (complexes + pins) → buildRoutes → splitRouteLinks → screens`
+
+After any change to the week's routes or drivers, `ui/routeMemory.js` saves a snapshot of the routes (name, day, door keys in stop order, driver id) to the route memory.
 
 `recompute()` in `state.js` re-runs the last steps whenever a complex, pin, route assignment or setting changes.
 
@@ -189,6 +199,7 @@ Reads the file the way the app does and compares each named route sheet row by r
 - Without check-in set up, pins are per browser. Back up! (The app reminds you after changes.) With it, they sync through TABLE's Google account; the most recently saved version of a complex wins.
 - Map tiles and OSM outlines need internet; everything else works offline once loaded.
 - The week, drivers and assignments are per browser (localStorage). Export a backup to move them.
+- Keeping routes week to week: the route memory is per browser, like drivers (not synced through check-in); export and import a backup to move it. The first week has nothing to keep, so routes are made fresh. It only applies when the file has no routes: when TABLE's own file assigns households to routes, those routes are used as they are, and if TABLE moves households between routes the app can't hold them in place. Households are matched by door (street, town, unit), so a changed address or unit counts as a new household. Kept routes keep their stop order even if a fresh solve would be shorter; use *Make all routes fresh* (or *Rebuild this route*) to re-optimize. A driver is filled in from their last route only when they have a saved usual route that matches nothing this week; drivers without one are only suggested. Route numbers from made routes ("Tue 03") match a usual route "03" on any day unless the driver's usual days are set (unchanged from before).
 - Moving a stop by hand: "Move to another route" under any stop in the route panel. It goes where it adds the least driving.
 - The 30-bag / 2-hour limit warnings apply to routes the app makes, not routes that come in the file.
 - Not ported yet from table-route-packets: "best stop order" for one route, the newly-active families list (welcome packets), and "plan a new family".

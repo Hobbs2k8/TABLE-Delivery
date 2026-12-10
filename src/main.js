@@ -25,6 +25,7 @@ import { renderColumns } from './ui/columnsView.js';
 import { openSearch } from './ui/search.js';
 import { openWarnings, warningCount, hasMapItems } from './ui/warnings.js';
 import { closePicker } from './ui/combobox.js';
+import { startRouteMemory } from './ui/routeMemory.js';
 
 const $ = (id) => document.getElementById(id);
 const shell = $('app');
@@ -260,6 +261,7 @@ async function start() {
   } catch {
     // IndexedDB blocked (some private windows): the app still works for this session.
   }
+  await startRouteMemory(); // past weeks' routes, so this week can keep them
   if (restoreWeek()) {
     state.lookups = await cachedPoints(state.baseStops).catch(() => new Map());
   }
