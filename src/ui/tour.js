@@ -106,9 +106,18 @@ export function runTour(steps, opts = {}) {
     const auto = Math.min((win.innerWidth * 0.5) / Math.max(r.width, 1), (win.innerHeight * 0.45) / Math.max(r.height, 1));
     const scale = Math.max(1, Math.min(typeof step.zoom === 'number' ? step.zoom : auto, 1.6));
     if (scale < 1.05) return false;
-    zoomRoot.style.transformOrigin = `${r.left + r.width / 2 - base.left}px ${r.top + r.height / 2 - base.top}px`;
+    // Grow from the target's center, then slide so the grown target stays on screen
+    // (below anything fixed above the zoomed area, like the demo bar).
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const m = 12;
+    const minTop = Math.max(0, base.top) + m;
+    const shift = (lo, hi, min, max) => (hi > max ? max - hi : 0) || (lo < min ? min - lo : 0);
+    const dx = shift(cx - (scale * r.width) / 2, cx + (scale * r.width) / 2, m, win.innerWidth - m);
+    const dy = shift(cy - (scale * r.height) / 2, cy + (scale * r.height) / 2, minTop, win.innerHeight - m);
+    zoomRoot.style.transformOrigin = `${cx - base.left}px ${cy - base.top}px`;
     zoomRoot.classList.add('tour-zoomed');
-    zoomRoot.style.transform = `scale(${scale.toFixed(3)})`;
+    zoomRoot.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px) scale(${scale.toFixed(3)})`;
     return true;
   }
 

@@ -82,7 +82,7 @@ export const CHAPTERS = [
         click: true,
         doText: 'Your turn: click Route 3.',
       },
-      { el: '#panel .detail-head', before: openRoute(ctx, 2), title: 'The route at a glance', text: 'Stops, households, bags and about how long it takes. A route that goes over TABLE’s limits (30 bags, 2 hours) is flagged here.' },
+      { el: '#panel .detail-head', before: openRoute(ctx, 2), title: 'The route at a glance', text: 'Stops, households, bags and about how long it takes. Routes the app makes are kept within TABLE’s limits (30 bags, 2 hours) and flagged if a change pushes them over. Routes that come in TABLE’s file are shown as they are, even when they go over, like this one.' },
       { el: '[data-copy-msg]', before: openRoute(ctx, 2), title: 'Send it to the driver', text: '<b>Copy message to driver</b> copies a text with the Google Maps directions and a link to the <b>driver app</b>. Paste it into a text message.' },
       { el: '#panel section.detail-section', before: openRoute(ctx, 2), title: 'Google Maps, in parts', text: 'Google Maps takes about 10 stops per link, so long routes are split into parts. The driver opens the next part when one is done.' },
       { el: '#panel li.stop', before: openRoute(ctx, 2), title: 'Each stop', text: 'Address, bags, and two fixes: <b>Pin exact spot</b> for a hard-to-find house, and <b>Move to another route</b>, which puts the stop where it adds the least driving.' },
