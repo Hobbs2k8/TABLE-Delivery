@@ -16,7 +16,7 @@ For TABLE staff. Five minutes most weeks.
    - To swap two drivers: tick both rows, click **Swap drivers**.
    - "No driver" and "Also 03b" (booked twice that day) show in quiet text.
 6. **Print**: the red **Print** button prints the day's routes (or the ticked ones).
-7. **Text a driver**: click a route, then **Copy message to driver** and paste it into a text.
+7. **Text a driver**: click a route, then **Copy message to driver** and paste it into a text. The message has the Google Maps link and a **Driver app** link (map, next stop, delivery photos). Printed sheets have the same app as a QR code. See [DRIVER-APP.md](DRIVER-APP.md).
 
 ## Good to know
 

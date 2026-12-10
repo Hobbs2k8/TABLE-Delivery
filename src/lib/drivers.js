@@ -119,8 +119,11 @@ export function deliveryDate(day, uploadedAt) {
   return d;
 }
 
-/** The prefilled text message to a driver. */
-export function driverMessage(route, driver, dateText = '') {
+/**
+ * The prefilled text message to a driver. appLink (optional) is the driver app link for this route:
+ * opening it on their phone saves the route there, with the map and delivery photos.
+ */
+export function driverMessage(route, driver, dateText = '', appLink = '') {
   const first = driver?.name ? driver.name.trim().split(/\s+/)[0] : '';
   const when = dateText || route.day; // dateText already names the day ("Tuesday, Nov 10")
   const lines = [
@@ -128,5 +131,6 @@ export function driverMessage(route, driver, dateText = '') {
   ];
   if (route.links.length === 1) lines.push(`Map: ${route.links[0].url}`);
   else route.links.forEach((l) => lines.push(`${l.label}: ${l.url}`));
+  if (appLink) lines.push(`Driver app (map, next stop, delivery photos): ${appLink}`);
   return lines.join('\n');
 }

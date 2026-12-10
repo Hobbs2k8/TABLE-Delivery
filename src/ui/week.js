@@ -12,7 +12,7 @@ import { html, raw, mount, copyText, toast } from './dom.js';
 import { openPicker } from './combobox.js';
 import { printRoutes } from './print.js';
 import { driverMessage } from '../lib/drivers.js';
-import { sheetDate } from './sheet.js';
+import { sheetDate, checkinLink } from './sheet.js';
 import { renderRoutesCard, shouldShowRoutesCard } from './routesCard.js';
 
 const DAY_OPTIONS = ['Tuesday', 'Wednesday', 'Thursday'];
@@ -179,7 +179,7 @@ function wire(main, app, routes, printTarget) {
       const sel = routes.filter((r) => state.selected.has(r.id));
       const what = b.dataset.bulk;
       if (what === 'print') printRoutes(sel);
-      if (what === 'copy') copyText(sel.map((r) => driverMessage(r, state.drivers.find((d) => d.id === r.driverId), sheetDate(r))).join('\n\n'), `Copied ${plural(sel.length, 'message')}.`);
+      if (what === 'copy') copyText(sel.map((r) => driverMessage(r, state.drivers.find((d) => d.id === r.driverId), sheetDate(r), checkinLink(r))).join('\n\n'), `Copied ${plural(sel.length, 'message')}.`);
       if (what === 'clear') {
         const before = { ...state.weekAssign.byRoute };
         setWeekAssign({ ...before, ...Object.fromEntries(sel.map((r) => [r.id, null])) });

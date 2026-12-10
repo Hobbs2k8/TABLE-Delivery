@@ -44,8 +44,8 @@ export function renderSettings(main, app) {
       )}
 
       ${section(
-        'Driver check-in and shared pins',
-        html`Optional. Connects to a Google Sheet in TABLE’s account: drivers tap Delivered on their phone, and building pins are shared between computers. <a href="https://github.com/Hobbs2k8/TABLE-Delivery/blob/main/docs/CHECKIN-SETUP.md" target="_blank" rel="noopener noreferrer">Setup guide</a>`,
+        'Driver app check-in, delivery photos and shared pins',
+        html`Optional. Connects to a Google Sheet in TABLE’s account: drivers’ Delivered taps and delivery photos arrive there (and, if TABLE lists a family on the sheet’s Contacts tab, they are told by email or text), and building pins are shared between computers. The driver app’s map and list work without it. <a href="https://github.com/Hobbs2k8/TABLE-Delivery/blob/main/docs/CHECKIN-SETUP.md" target="_blank" rel="noopener noreferrer">Setup guide</a>`,
         html`<label class="field" style="width:min(460px,100%)"><span>Web app URL</span><input id="ci-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${state.checkin?.url || ''}" /></label>
           <label class="field" style="width:min(460px,100%)"><span>Key</span><input id="ci-key" type="text" autocomplete="off" spellcheck="false" value="${state.checkin?.key || ''}" /></label>
           <div class="row"><button class="btn" data-ci-save>Test and save</button>${state.checkin?.url ? html`<button class="btn btn-quiet" data-ci-off>Turn off</button>` : ''}</div>
@@ -145,7 +145,7 @@ export function renderSettings(main, app) {
       return;
     }
     await app.setCheckin({ url, key });
-    toast('Connected. New sheets get the check-in code.');
+    toast('Connected. Print the sheets again so drivers’ codes send to TABLE’s sheet.');
   });
   $('[data-ci-off]')?.addEventListener('click', async () => {
     await app.setCheckin(null);
