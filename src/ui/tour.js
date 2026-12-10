@@ -83,6 +83,7 @@ export function runTour(steps, opts = {}) {
   };
 
   async function waitFor(step, mine) {
+    if (!step.el) return null; // a card with nothing to point at: show it now
     for (let t = 0; t < 40 && mine === token; t++) {
       const n = find(step);
       if (n) return n;
