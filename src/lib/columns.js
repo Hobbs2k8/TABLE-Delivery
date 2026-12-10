@@ -5,7 +5,7 @@
 // with TABLE's "Current Numbers" workbook (MASTER sheet: one row per child,
 // often no routes yet). Rows sharing a route, day and door are one household.
 
-import { splitUnit, parseFullAddress, normalizeUnit, hasUnitWords, addressKey, normalizeTown } from './address.js';
+import { splitUnit, parseFullAddress, normalizeUnit, hasUnitWords, addressKey, cleanText, secondFamilyMark } from './address.js';
 
 /** Every field the app understands, with the words we look for in headers. */
 export const FIELDS = [
@@ -17,7 +17,8 @@ export const FIELDS = [
   { key: 'zip', label: 'ZIP', synonyms: ['zip', 'zip code', 'zipcode', 'postal code', 'postcode', 'mailing zip/postal code', 'mailing zip', 'zip/postal code'] },
   { key: 'day', label: 'Delivery day', synonyms: ['day', 'delivery day', 'dropoff day', 'drop off day', 'weekday'] },
   { key: 'stop', label: 'Stop order', synonyms: ['stop', 'stop number', 'stop #', 'stop no', 'stop order', 'order', 'sequence', 'seq', 'position'] },
-  { key: 'name', label: 'Household name', synonyms: ['name', 'household', 'household name', 'family', 'family name', 'visit name', 'contact', 'contact name', 'client', 'recipient', 'full name', 'account name'], exclude: /language|label/ },
+  { key: 'name', label: 'Household name', synonyms: ['name', 'first name', 'household', 'household name', 'family', 'visit name', 'contact', 'contact name', 'client', 'recipient', 'full name', 'account name'], exclude: /language|label|last/ },
+  { key: 'lastName', label: 'Last name', synonyms: ['last name', 'surname', 'family name', 'last'] },
   { key: 'bags', label: 'Bags', synonyms: ['bags', '# bags', 'bag count', 'number of bags', 'load', 'quantity', 'qty', 'boxes', 'kids', 'children'], exclude: /allerg/ },
   { key: 'special', label: 'Special-diet flag', synonyms: ['needslabel', 'needs label', 'special diet', 'special'] },
   { key: 'diet', label: 'Special-diet notes', synonyms: ['preflabel', 'pref label', 'diet notes', 'dietary notes', 'diet'] },
@@ -124,7 +125,7 @@ export function matrixToRows(matrix) {
   for (const line of matrix.slice(headerRow + 1)) {
     if (!line || line.every((c) => String(c ?? '').trim() === '')) continue;
     const row = {};
-    headers.forEach((h, i) => (row[h] = line[i] == null ? '' : String(line[i]).trim()));
+    headers.forEach((h, i) => (row[h] = cleanText(line[i])));
     rows.push(row);
   }
   return { headers, rows };
@@ -153,6 +154,8 @@ const toNumber = (v) => {
 };
 const FLAG_RE = /^(x|y|yes|true|1|✓|✔)$/i;
 const NO_RE = /^(n|no|false|none|n\/a|0)$/i;
+// TABLE writes "New Family - Needs Welcome Packet" in the notes: the sheet calls it out.
+export const NEW_FAMILY_RE = /new\s+family/i;
 // Pickup households collect their food at TABLE: they're on no delivery route.
 const PICKUP_RE = /\bpick\s*-?\s*up\b/i;
 
@@ -205,11 +208,12 @@ export function rowsToStops(rows, mapping) {
       zip = p.zip;
       unitFromAddress = p.unit;
     }
-    city = normalizeTown(city);
     const split = splitUnit(streetText);
     const unitCol = get(row, 'unit');
     const unit = normalizeUnit(unitCol) || split.unit || unitFromAddress;
-    const door = `${addressKey({ street: split.street, city, zip })}#${unit}`;
+    // "500." is a second family at "500": a separate household, same building.
+    const mark = secondFamilyMark(split.street);
+    const door = `${addressKey({ street: split.street, city, zip })}#${unit}${mark ? `~${mark}` : ''}`;
 
     if (PICKUP_RE.test(route) || (!hasRoutes && PICKUP_RE.test(get(row, 'program')))) {
       pickupKeys.add(door);
@@ -218,7 +222,10 @@ export function rowsToStops(rows, mapping) {
     if (!hasRoutes) route = '';
     route = route.replace(/^route\s*/i, '');
     const day = dayInfo(get(row, 'day'));
-    const id = `${day.label}|${route}|${door}`;
+    // Files with one row per household (TABLE's route sheets) say so with a row
+    // id: two rows at the same door then stay two households, as on paper.
+    const rowId = mapping.household ? get(row, 'household') : '';
+    const id = `${day.label}|${route}|${door}${rowId ? `|${rowId}` : ''}`;
 
     let h = households.get(id);
     if (!h) {
@@ -248,6 +255,7 @@ export function rowsToStops(rows, mapping) {
         lat: null,
         lng: null,
         unitWords: Boolean(unit || split.building || hasUnitWords(unitCol)),
+        lastNames: [],
       };
       households.set(id, h);
     }
@@ -270,12 +278,14 @@ export function rowsToStops(rows, mapping) {
         diet = diet || flag;
       }
     } else if (diet) specialCount = 1;
-    if (specialCount) {
+    if (specialCount || (diet && /^\d+$/.test(flag))) {
       h.special += specialCount;
-      if (diet) h.dietNotes.push(diet);
+      if (diet && !h.dietNotes.includes(diet)) h.dietNotes.push(diet);
     }
 
     h.name ||= get(row, 'name');
+    const last = get(row, 'lastName');
+    if (last && !h.lastNames.includes(last)) h.lastNames.push(last);
     h.language ||= get(row, 'language');
     h.phone ||= get(row, 'phone');
     h.driver ||= get(row, 'driver');
@@ -301,6 +311,8 @@ export function rowsToStops(rows, mapping) {
     bags: bagsSum ?? (perChildRows ? rows : null),
     special: Math.min(h.special, bagsSum ?? rows),
     notes: notesList.join(' · '),
+    lastName: h.lastNames.join(' / '),
+    newFamily: notesList.some((n) => NEW_FAMILY_RE.test(n)),
   }));
   return {
     stops,

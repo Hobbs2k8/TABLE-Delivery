@@ -1,9 +1,11 @@
-// One driver sheet: header, QR codes, numbered stop table.
-// Same markup on screen (Review) and on paper (print.css hides the tools).
+// The printed driver sheet: header, QR codes, numbered stop table.
+// Paper only; the on-screen route view is ui/routePanel.js.
 
+import { packetText } from '../lib/newFamilies.js';
 import QRCode from 'qrcode';
-import { html, raw, icons, plural } from './dom.js';
-import { formatMinutes } from '../lib/makeRoutes.js';
+import { html, raw } from './dom.js';
+import { deliveryDate } from '../lib/drivers.js';
+import { routeParts } from '../lib/routes.js';
 import { driverLink, weekOf } from '../lib/checkin.js';
 import { state } from '../state.js';
 
@@ -17,11 +19,17 @@ export async function qrSvg(url) {
   return qrCache.get(url);
 }
 
-/** Driver check-in link for a route, or '' when TABLE's check-in sheet isn't set up. */
+/**
+ * The driver app link for a route: the route itself is in the link, so scanning it saves the route on the
+ * driver's phone. Works with or without TABLE's check-in sheet; without it the driver gets the map and
+ * list but no photos or messages to families. '' only when there is no address to build it from.
+ * The week is the Monday of the week the route delivers in (a sheet printed on a weekend is for next week).
+ */
 export function checkinLink(route) {
-  const c = state.checkin;
-  if (!c?.url || !c?.key || typeof location === 'undefined') return '';
-  return driverLink(location.href, route, { url: c.url, key: c.key, week: weekOf() });
+  if (typeof location === 'undefined') return '';
+  const c = state.checkin || {};
+  const delivers = deliveryDate(route.day, state.uploadedAt);
+  return driverLink(location.href, route, { url: c.url || '', key: c.url ? c.key || '' : '', week: weekOf(delivers || new Date()), lookups: state.lookups });
 }
 
 export async function prepareQrs(routes) {
@@ -31,16 +39,6 @@ export async function prepareQrs(routes) {
       return [...r.links.map((l) => qrSvg(l.url)), ...(ci ? [qrSvg(ci)] : [])];
     }),
   );
-}
-
-/** Text for texting a driver. */
-export function routeMessage(route) {
-  const who = [route.day, route.driver].filter(Boolean).join(', ');
-  const lines = [`${route.title}${who ? ` (${who})` : ''}: ${plural(route.households, 'stop')}${route.hasBags ? `, ${plural(route.bags, 'bag')}` : ''}`];
-  for (const l of route.links) lines.push(`${l.label}: ${l.url}`);
-  const ci = checkinLink(route);
-  if (ci) lines.push(`Check in each delivery: ${ci}`);
-  return lines.join('\n');
 }
 
 /** "C" or "400" alone is unclear on paper; show "Bldg C". Longer labels print as typed. */
@@ -53,96 +51,74 @@ function aptCell(s) {
   return parts;
 }
 
-function warning(s) {
-  if (s.place.status === 'not-set-up') {
-    return html`<p class="stop-warn screen-only">${raw(icons.alert)} Goes to the main entrance: buildings not set up</p>
-      <div class="stop-tools"><button class="link-btn" data-setup-key="${s.key}">Set up buildings</button><button class="link-btn" data-pin-stop="${s.id}">Not an apartment? Pin this house</button></div>`;
-  }
-  if (s.place.status === 'unmatched') {
-    return html`<p class="stop-warn screen-only">${raw(icons.alert)} ${s.unit ? `Unit ${s.unit}` : 'No unit given'}: no building yet, goes to the main entrance</p>
-      <div class="stop-tools"><button class="link-btn" data-edit-complex="${s.place.complexId}" data-unit="${s.unit}">Add to a building</button></div>`;
-  }
-  if (s.place.conflict) {
-    return html`<p class="stop-warn screen-only">${raw(icons.alert)} Two rules match this unit</p>
-      <div class="stop-tools"><button class="link-btn" data-edit-complex="${s.place.complexId}" data-unit="${s.unit}">Fix in complex</button></div>`;
-  }
-  if (s.place.kind === 'address') return html`<div class="stop-tools"><button class="link-btn" data-pin-stop="${s.id}">Pin exact spot</button></div>`;
-  if (s.place.kind === 'pin') return html`<div class="stop-tools"><span class="badge badge-plain">${raw(icons.pin)} Exact pin</span><button class="link-btn" data-pin-stop="${s.id}">Move pin</button></div>`;
-  return '';
+/** "Tuesday, Nov 10" for the route's day in the week the file was loaded. */
+export function sheetDate(route) {
+  const d = deliveryDate(route.day, state.uploadedAt);
+  return d ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) : route.day || '';
 }
 
-export function renderSheet(route, { mode = 'screen' } = {}) {
-  // Only show columns the file has.
-  const hasName = route.stops.some((s) => s.name || s.language);
-  const hasPhone = route.stops.some((s) => s.phone);
+/**
+ * One printed driver sheet (print.css styles it; nothing here is interactive).
+ * Driver name and date in the header; stop numbers, bags and diet notes prominent.
+ * Household names and phone numbers are not printed (TABLE's paper sheets don't have them).
+ */
+export function renderSheet(route) {
+  const { code, area } = routeParts(route.name);
   let prevBuilding = null;
+  let prevNote = '';
   const rows = route.stops.map((s) => {
     const b = s.place.buildingId || null;
     const groupStart = b && b !== prevBuilding && s.number > 1;
     prevBuilding = b;
-    const notes = [s.place.note, s.notes].filter(Boolean);
+    const regular = (s.bags ?? 0) - (s.special ?? 0);
+    // One note shared by a run of households (TABLE merges that cell) prints once.
+    const same = s.notes && s.notes === prevNote;
+    prevNote = s.notes || '';
+    const notes = [s.place.note, same ? '″ same as above' : s.notes].filter(Boolean);
     return html`
-      <tr class="${groupStart ? 'group-start' : ''}">
+      <tr class="${[groupStart && 'group-start', s.newFamily && 'new-family'].filter(Boolean).join(' ')}">
         <td class="stop-num">${s.number}</td>
-        <td>
+        <td class="addr-cell">
           <div class="addr">${s.street}</div>
-          <div class="muted small">${[s.city, s.zip].filter(Boolean).join(' ')}</div>
-          ${notes.map((n) => html`<p class="stop-note">${n}</p>`)}
-          ${s.dietNotes?.length ? html`<p class="stop-diet">Special diet: ${s.dietNotes.join(' ')}</p>` : ''}
-          ${mode === 'screen' ? warning(s) : ''}
-          ${mode === 'screen' ? html`<div class="stop-tools"><button class="link-btn" data-move-stop="${s.id}">Move to another route</button>${s.unit ? html`<button class="link-btn" data-pin-unit="${s.id}">${s.place.doorId ? `Move Apt ${s.unit} pin` : `Pin Apt ${s.unit}`}</button>` : ''}</div>` : ''}
+          <div class="town">${s.city}</div>
+          ${s.newFamily ? html`<div class="newfam">New family · ${packetText(s.language)}</div>` : ''}
         </td>
         <td>${aptCell(s)}</td>
-        ${hasName ? html`<td>${s.name}${s.language ? html`<div class="lang">${s.language}</div>` : ''}</td>` : ''}
-        ${hasPhone ? html`<td class="small" style="white-space:nowrap">${s.phone}</td>` : ''}
-        <td class="col-bags">${s.bags ?? ''}${s.special ? html`<div class="special">${s.special} special</div>` : ''}</td>
-        <td class="col-check"><span class="check" aria-label="Delivered checkbox"></span></td>
+        <td class="bags">${regular}</td>
+        <td class="bags">${s.special || ''}</td>
+        <td class="diet">${(s.dietNotes || []).join('\n')}</td>
+        <td class="lang">${s.language}</td>
+        <td class="notes">${notes.join('\n')}</td>
+        <td class="col-check"><span class="check" aria-hidden="true"></span></td>
       </tr>`;
   });
 
   const qrs = route.links.map(
-    (l) => html`
-      <div class="qr-card">
-        ${raw(qrCache.get(l.url) || '<div style="width:152px;height:152px"></div>')}
-        <a href="${l.url}" target="_blank" rel="noopener noreferrer">${l.label}</a>
-      </div>`,
+    (l) => html`<div class="qr-card">${raw(qrCache.get(l.url) || '')}<span>${route.links.length > 1 ? l.label : 'Google Maps'}</span></div>`,
   );
   const ci = checkinLink(route);
-  if (ci) {
-    qrs.push(html`
-      <div class="qr-card checkin">
-        ${raw(qrCache.get(ci) || '<div style="width:152px;height:152px"></div>')}
-        <a href="${ci}" target="_blank" rel="noopener noreferrer">Check in deliveries</a>
-      </div>`);
-  }
+  if (ci) qrs.push(html`<div class="qr-card checkin">${raw(qrCache.get(ci) || '')}<span>Driver app</span></div>`);
 
   return html`
-    <article class="sheet" aria-label="${route.title}">
-      <div class="sheet-head">
-        <div>
-          <div class="sheet-title">${route.title}</div>
-          <div class="sheet-facts">
-            ${route.day ? html`<span><strong>${route.day}</strong></span>` : ''}
-            <span>Driver: <strong>${route.driver || '________________'}</strong></span>
-            <span><strong>${route.households}</strong> stops</span>
-            ${route.hasBags ? html`<span><strong>${route.bags}</strong> bags${route.special ? html` (<strong>${route.bags - route.special}</strong> regular, <strong>${route.special}</strong> special diet)` : ''}</span>` : ''}
-            ${route.minutes != null ? html`<span>about <strong>${formatMinutes(route.minutes)}</strong></span>` : ''}
-          </div>
+    <article class="sheet">
+      <header class="sheet-head">
+        <div class="sheet-name">
+          <div class="sheet-title">Route ${code}</div>
+          ${area ? html`<div class="sheet-area">${area}</div>` : ''}
         </div>
-        ${mode === 'screen'
-          ? html`<div class="sheet-actions">
-              <button class="btn btn-outline btn-small btn-pill" data-print-route="${route.id}">${raw(icons.print)} Print this route</button>
-              <button class="btn btn-outline btn-small btn-pill" data-copy-route="${route.id}">${raw(icons.copy)} Copy link</button>
-              <a class="btn btn-outline btn-small btn-pill" href="${route.links[0]?.url || '#'}" target="_blank" rel="noopener noreferrer">${raw(icons.link)} Open in Google Maps</a>
-            </div>`
-          : ''}
-      </div>
+        <dl class="sheet-facts">
+          <div><dt>Driver</dt><dd>${route.driver || '______________________'}</dd></div>
+          <div><dt>Date</dt><dd>${sheetDate(route)}</dd></div>
+          <div><dt>Stops</dt><dd>${route.households}</dd></div>
+          <div><dt>Bags</dt><dd>${route.bags}${route.special ? ` (${route.bags - route.special} regular, ${route.special} special)` : ''}</dd></div>
+        </dl>
+      </header>
       <div class="qr-row">
         ${qrs}
-        <p class="qr-help">Scan with your phone camera. It opens Google Maps with your stops in order. ${route.links.length > 1 ? 'When you finish one part, scan the next.' : ''} Apartment stops go straight to the right building.${ci ? ' Scan Check in deliveries to tap off each stop as you go (it saves the time, and you can add a photo).' : ''}</p>
+        <p class="qr-help">Scan with your phone camera to open Google Maps with the stops in order.${route.links.length > 1 ? ' When one part is done, scan the next.' : ''}${ci ? ' Scan Driver app to open this route on your phone: map, next stop and delivery photos.' : ''}</p>
       </div>
       <table class="stops">
-        <thead><tr><th>#</th><th>Address</th><th>Apt / Building</th>${hasName ? raw(`<th>${route.stops.some((s) => s.name) ? 'Household' : 'Language'}</th>`) : ''}${hasPhone ? raw('<th>Phone</th>') : ''}<th class="col-bags">Bags</th><th class="col-check">✓</th></tr></thead>
+        <thead><tr><th>#</th><th>Address</th><th>Apt / Bldg</th><th class="bags">Reg</th><th class="bags">Spec</th><th>Special diet</th><th>Language</th><th>Delivery notes</th><th class="col-check">✓</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </article>`;

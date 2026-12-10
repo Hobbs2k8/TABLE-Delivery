@@ -1,44 +1,87 @@
-// App shell: header with the 3-step progress, the current screen, and the
-// footer with Back / main action. Each screen's render() returns its footer.
+// App shell: sidebar (This week, Drivers, Settings), top bar (file, warnings,
+// search, Replace file), the current view, and the route detail panel.
+// No wizard: a loaded file stays loaded (store/local.js) until replaced.
 
-import '@fontsource-variable/nunito-sans';
 import 'leaflet/dist/leaflet.css';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/print.css';
 
-import { state, recompute } from './state.js';
+import { state, recompute, hasWeek, restoreWeek, totalsOf, persistWeek } from './state.js';
 import { DEFAULT_RULES } from './lib/makeRoutes.js';
+import { num, plural } from './lib/text.js';
 import { list, getSetting, setSetting } from './store/db.js';
+import * as local from './store/local.js';
 import { configure as configureSync, syncNow, scheduleSync } from './store/sync.js';
-import { html, raw, mount, icons, el } from './ui/dom.js';
-import { renderUpload } from './ui/upload.js';
-import { renderMapping } from './ui/mapping.js';
-import { renderReview } from './ui/review.js';
-import { renderSend } from './ui/send.js';
-import { openHelp } from './ui/help.js';
-import { openSavedPlaces } from './ui/savedPlaces.js';
+import { cachedPoints } from './services/geocode.js';
+import { html, raw, mount, icons } from './ui/dom.js';
+import { loadFile, ACCEPT } from './ui/fileLoad.js';
+import { renderWeek } from './ui/week.js';
+import { renderRoutePanel } from './ui/routePanel.js';
+import { renderDrivers } from './ui/driversView.js';
+import { renderFamilies } from './ui/familiesView.js';
+import { renderSettings } from './ui/settingsView.js';
+import { renderColumns } from './ui/columnsView.js';
+import { openSearch } from './ui/search.js';
+import { openWarnings, warningCount, hasMapItems } from './ui/warnings.js';
+import { closePicker } from './ui/combobox.js';
 
-const STEPS = [
-  { id: 'upload', label: 'Upload', long: 'Upload file' },
-  { id: 'review', label: 'Review', long: 'Review routes' },
-  { id: 'send', label: 'Print & send', long: 'Print & send' },
-];
-const stepIndex = (id) => (id === 'mapping' ? 0 : STEPS.findIndex((s) => s.id === id));
+const $ = (id) => document.getElementById(id);
+const shell = $('app');
+const sidebar = $('sidebar');
+const topbar = $('topbar');
+const main = $('main');
+const panel = $('panel');
+const fileInput = $('file-input');
+fileInput.accept = ACCEPT;
 
-const header = document.getElementById('header');
-const main = document.getElementById('main');
-const footer = document.getElementById('footer');
+let statusText = '';
+let savedAt = null;
 
 export const app = {
   state,
-  go(step) {
-    state.step = step;
+  render,
+  /** Save this week's file and changes (moves, made routes) to this browser. */
+  persist: () => persistWeek(),
+  show(view) {
+    state.view = view;
+    sidebar.classList.remove('open');
     render();
     main.focus({ preventScroll: true });
-    window.scrollTo({ top: 0 });
   },
-  render,
+  /** Open a route in the detail panel (and highlight one stop, from search). */
+  openRoute(id, { stopId } = {}) {
+    const r = state.routes.find((x) => x.id === id);
+    if (!r) return;
+    if (state.day !== 'all' && r.day !== state.day) state.day = 'all';
+    state.panelRoute = id;
+    state.panelStop = stopId || null;
+    if (state.view !== 'week') state.view = 'week';
+    render();
+    // Keep the keyboard on the table: arrows move, the panel follows.
+    const row = main.querySelector(`tr[data-route="${CSS.escape(id)}"]`);
+    if (row) {
+      main.querySelectorAll('tr[data-route]').forEach((r) => r.setAttribute('tabindex', '-1'));
+      row.setAttribute('tabindex', '0');
+      row.focus({ preventScroll: false });
+      row.scrollIntoView({ block: 'nearest' });
+    }
+  },
+  closePanel() {
+    const id = state.panelRoute;
+    state.panelRoute = null;
+    state.panelStop = null;
+    render();
+    main.querySelector(`tr[data-route="${CSS.escape(id || '')}"]`)?.focus();
+  },
+  chooseFile() {
+    fileInput.value = '';
+    fileInput.click();
+  },
+  setStatus(text) {
+    statusText = text;
+    renderTopbar();
+  },
   /** Reload saved complexes and pins, then rebuild routes. */
   async reloadPlaces() {
     [state.complexes, state.pins, state.addressBook] = await Promise.all([list('complexes'), list('pins'), list('addresses')]);
@@ -59,135 +102,141 @@ export const app = {
   },
 };
 
-function renderHeader() {
-  const current = stepIndex(state.step);
-  const hasData = state.routes.length > 0;
+// ---------- Sidebar ----------
+function renderSidebar() {
+  const nav = [
+    ['week', 'This week', hasWeek() ? state.routes.length : ''],
+    ['families', 'New families', state.families.list.filter((f) => !f.weeks.length || f.weeks.includes(state.fileName)).length || ''],
+    ['drivers', 'Drivers', state.drivers.length || ''],
+    ['settings', 'Settings', ''],
+  ];
+  const current = state.view === 'columns' ? 'week' : state.view;
   mount(
-    header,
+    sidebar,
     html`
-      <a class="brand" href="./" aria-label="TABLE Route Sheets, start over">
-        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M9 11h14M16 11v12" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>
-        <span>TABLE<small>Route sheets</small></span>
+      <a class="logo" href="./" aria-label="TABLE Route Sheets">
+        <span class="logo-word">TABLE</span><span class="logo-sub">Route sheets</span>
       </a>
-      <nav class="stepper" aria-label="Progress">
-        ${STEPS.map((s, i) => {
-          const reachable = i === 0 || hasData;
-          return html`<button class="step ${i < current ? 'done' : ''}" ${i === current ? raw('aria-current="step"') : ''} ${reachable ? '' : raw('disabled')} data-step="${s.id}">
-            <span class="step-num">${i < current ? raw(icons.check.replace('class="icon"', 'class="icon" style="width:14px;height:14px"')) : i + 1}</span>
-            <span><span class="step-label-long">${s.long}</span><span class="visually-hidden">${i < current ? ' (done)' : ''}</span></span>
-          </button>`;
-        })}
+      <button class="icon-btn menu-toggle" data-menu aria-label="Menu" aria-expanded="${sidebar.classList.contains('open')}">${raw(icons.menu)}</button>
+      <nav aria-label="Views">
+        ${nav.map(([id, label, count]) => html`<button class="nav-item" data-view="${id}" ${id === current ? raw('aria-current="page"') : ''}><span>${label}</span><span class="count">${count}</span></button>`)}
       </nav>
-      <div class="header-right">
-        <button class="link-btn" data-help>How this works</button>
-        <button class="menu-btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="Saved places and settings">
-          ${raw(icons.menu)}<span class="avatar">${raw(icons.building)}</span>
-        </button>
-      </div>`,
+      <p class="sidebar-foot">Family data stays in this browser.</p>`,
   );
-  // Short labels on small screens: replace long label text when narrow
-  header.querySelectorAll('.step').forEach((b, i) => {
-    const long = b.querySelector('.step-label-long');
-    if (window.matchMedia('(max-width: 900px)').matches) long.textContent = STEPS[i].label;
-  });
-
-  header.querySelectorAll('[data-step]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const target = b.dataset.step;
-      if (target === 'upload' || state.routes.length) app.go(target);
-    }),
-  );
-  header.querySelector('[data-help]').addEventListener('click', () => openHelp());
-  header.querySelector('[data-menu]').addEventListener('click', (e) => toggleMenu(e.currentTarget));
 }
-
-function toggleMenu(button) {
-  const existing = document.querySelector('.menu');
-  if (existing) {
-    existing.remove();
-    button.setAttribute('aria-expanded', 'false');
-    return;
+sidebar.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-view]');
+  if (b) app.show(b.dataset.view);
+  if (e.target.closest('[data-menu]')) {
+    sidebar.classList.toggle('open');
+    renderSidebar();
   }
-  const theme = localStorageGet('theme') || 'auto';
-  const menu = el(html`
-    <div class="menu" role="menu">
-      <button role="menuitem" class="strong" data-act="places">Saved complexes &amp; pins</button>
-      <button role="menuitem" data-act="backup">Download a backup</button>
-      <button role="menuitem" data-act="restore">Restore from a backup</button>
-      <hr />
-      <button role="menuitem" data-act="theme">Appearance: ${theme === 'auto' ? 'Match computer' : theme === 'dark' ? 'Dark' : 'Light'}</button>
-      <button role="menuitem" data-act="help">How this works</button>
-    </div>`);
-  document.body.append(menu);
-  button.setAttribute('aria-expanded', 'true');
-  menu.querySelector('button').focus();
-  const close = () => {
-    menu.remove();
-    button.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('mousedown', outside);
-  };
-  const outside = (e) => !menu.contains(e.target) && !button.contains(e.target) && close();
-  setTimeout(() => document.addEventListener('mousedown', outside));
-  menu.addEventListener('keydown', (e) => e.key === 'Escape' && (close(), button.focus()));
-  menu.addEventListener('click', async (e) => {
-    const act = e.target.closest('[data-act]')?.dataset.act;
-    if (!act) return;
-    close();
-    if (act === 'places') openSavedPlaces(app);
-    if (act === 'backup') openSavedPlaces(app, { action: 'backup' });
-    if (act === 'restore') openSavedPlaces(app, { action: 'restore' });
-    if (act === 'help') openHelp();
-    if (act === 'theme') {
-      const next = { auto: 'light', light: 'dark', dark: 'auto' }[theme];
-      localStorageSet('theme', next);
-      applyTheme();
-    }
-  });
+});
+
+// ---------- Top bar ----------
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
-function renderFooter(config = {}) {
-  const current = stepIndex(state.step);
-  const { back, next, hint } = config;
+function renderTopbar() {
+  const t = totalsOf(state.routes);
+  const nWarn = warningCount();
+  const summary = hasWeek()
+    ? [
+        `Uploaded ${fmtDate(state.uploadedAt)}`,
+        plural(t.routes, 'route'),
+        `${num(state.stops.length)} households`,
+        `${num(state.stops.reduce((n, x) => n + (x.bags ?? 0), 0))} bags`,
+      ].join(' · ')
+    : '';
   mount(
-    footer,
+    topbar,
     html`
-      <div class="progress" aria-hidden="true">
-        ${STEPS.map((_, i) => html`<span style="--fill:${i < current ? 1 : i === current ? 0.5 : 0}"></span>`)}
+      <div class="file">
+        ${hasWeek() ? html`<strong title="${state.fileName}">${state.fileName}</strong><span class="meta">${statusText || summary}</span>` : html`<span class="meta">${statusText || 'No file loaded'}</span>`}
       </div>
-      <div class="footer-row">
-        ${back ? html`<button class="link-btn" data-back>${back.label || 'Back'}</button>` : html`<span></span>`}
-        ${hint ? html`<p class="footer-hint">${hint}</p>` : ''}
-        ${next ? html`<button class="btn ${next.accent ? 'btn-accent' : 'btn-primary'}" data-next ${next.disabled ? raw('disabled') : ''}>${next.icon ? raw(next.icon) : ''}${next.label}</button>` : ''}
-      </div>`,
+      <span class="spacer"></span>
+      <span class="saved" id="saved" title="${savedAt ? `Saved in this browser at ${savedAt.toLocaleTimeString()}` : ''}">${savedAt ? 'Saved' : ''}</span>
+      ${nWarn || (hasWeek() && hasMapItems())
+        ? html`<button class="btn btn-quiet ${nWarn ? 'warn-btn' : ''}" data-warnings aria-haspopup="dialog">${nWarn ? plural(nWarn, 'warning') : 'Map checks'}</button>`
+        : ''}
+      <button class="btn search-btn" data-search aria-label="Search (press /)">${raw(icons.search)}<span class="label-long">Search</span><kbd>/</kbd></button>
+      ${hasWeek() ? html`<button class="btn" data-replace>Replace file</button>` : ''}`,
   );
-  footer.querySelector('[data-back]')?.addEventListener('click', back?.onClick);
-  footer.querySelector('[data-next]')?.addEventListener('click', next?.onClick);
 }
+topbar.addEventListener('click', (e) => {
+  if (e.target.closest('[data-search]')) openSearch(app);
+  else if (e.target.closest('[data-replace]')) app.chooseFile();
+  else if (e.target.closest('[data-warnings]')) openWarnings(e.target.closest('[data-warnings]'), app);
+});
 
+local.onSaved(() => {
+  savedAt = new Date();
+  const s = document.getElementById('saved');
+  if (s) {
+    s.textContent = 'Saved';
+    s.title = `Saved in this browser at ${savedAt.toLocaleTimeString()}`;
+  }
+});
+
+// ---------- Views ----------
 export function render() {
-  renderHeader();
-  const screens = { upload: renderUpload, mapping: renderMapping, review: renderReview, send: renderSend };
-  const footerConfig = screens[state.step](main, app);
-  renderFooter(footerConfig);
+  closePicker();
+  renderSidebar();
+  renderTopbar();
+  const views = { week: renderWeek, families: renderFamilies, drivers: renderDrivers, settings: renderSettings, columns: renderColumns };
+  (views[state.view] || renderWeek)(main, app);
+  const showPanel = state.view === 'week' && Boolean(state.panelRoute);
+  panel.hidden = !showPanel;
+  shell.classList.toggle('has-panel', showPanel);
+  if (showPanel) renderRoutePanel(panel, app);
 }
 
-// ---------- Theme (per computer; a convenience, so localStorage is fine) ----------
-function localStorageGet(k) {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
+// ---------- Files: choose, or drop anywhere ----------
+fileInput.addEventListener('change', () => fileInput.files[0] && loadFile(fileInput.files[0], app));
+const drop = $('drop');
+let dragDepth = 0;
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+window.addEventListener('dragenter', (e) => {
+  if (!hasFiles(e)) return;
+  dragDepth++;
+  drop.hidden = false;
+});
+window.addEventListener('dragleave', (e) => {
+  if (!hasFiles(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) drop.hidden = true;
+});
+window.addEventListener('dragover', (e) => hasFiles(e) && e.preventDefault());
+window.addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  drop.hidden = true;
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f, app);
+});
+
+// ---------- Keyboard ----------
+const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+const modalOpen = () => document.querySelector('.overlay, .modal-backdrop, .palette, .popover');
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    openSearch(app);
+  } else if (e.key === '/' && !typing(e.target) && !modalOpen()) {
+    e.preventDefault();
+    openSearch(app);
+  } else if (e.key === 'Escape' && state.panelRoute && !modalOpen()) {
+    e.preventDefault();
+    app.closePanel();
   }
-}
-function localStorageSet(k, v) {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-    /* private mode: ignore */
-  }
-}
-function applyTheme() {
-  const t = localStorageGet('theme');
+});
+
+// ---------- Theme (per computer, a convenience) ----------
+export function applyTheme() {
+  const t = local.load('theme', 'auto');
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
 }
@@ -195,6 +244,10 @@ function applyTheme() {
 // ---------- Start ----------
 async function start() {
   applyTheme();
+  state.drivers = local.loadDrivers();
+  state.families = local.loadFamilies();
+  state.weekAssign = local.loadAssignments();
+  state.day = local.loadUi().day || 'all';
   try {
     [state.complexes, state.pins, state.addressBook, state.perLink, state.rules, state.checkin] = await Promise.all([
       list('complexes'),
@@ -205,18 +258,17 @@ async function start() {
       getSetting('checkin', { url: '', key: '' }),
     ]);
   } catch {
-    // IndexedDB blocked (e.g. some private windows). The app still works for this session.
-    state.complexes = [];
-    state.pins = [];
-    state.addressBook = [];
+    // IndexedDB blocked (some private windows): the app still works for this session.
   }
+  if (restoreWeek()) {
+    state.lookups = await cachedPoints(state.baseStops).catch(() => new Map());
+  }
+  recompute();
   render();
   configureSync(state.checkin, { pulled: () => app.reloadPlaces() });
   syncNow();
-  window.addEventListener('resize', () => renderHeader());
-  if (!(await getSetting('seenHelp', false).catch(() => true))) {
-    openHelp();
-    setSetting('seenHelp', true).catch(() => {});
-  }
 }
 start();
+
+// For the console while debugging: window.tableApp.state
+window.tableApp = app;

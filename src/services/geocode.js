@@ -14,7 +14,7 @@
 // Every answer is cached in this browser, so each address is looked up once, ever.
 
 import { get, put } from '../store/db.js';
-import { addressKey, DEFAULT_STATE } from '../lib/address.js';
+import { addressKey, DEFAULT_STATE, geocodeStreet, normalizeTown } from '../lib/address.js';
 
 const ENDPOINT = 'https://nominatim.openstreetmap.org/search';
 let lastRequest = 0;
@@ -33,8 +33,9 @@ export async function findAddress({ street, city, state, zip }) {
   const cached = await get('cache', key).catch(() => null);
   if (cached) return cached.value;
 
-  const params = new URLSearchParams({ format: 'jsonv2', limit: '1', countrycodes: 'us', street });
-  if (city) params.set('city', city);
+  // Only for the lookup: "500." -> "500", "Carborro" -> "Carrboro".
+  const params = new URLSearchParams({ format: 'jsonv2', limit: '1', countrycodes: 'us', street: geocodeStreet(street) });
+  if (city) params.set('city', normalizeTown(city));
   params.set('state', state || DEFAULT_STATE);
   if (zip) params.set('postalcode', zip);
 

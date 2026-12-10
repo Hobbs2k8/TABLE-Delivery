@@ -32,14 +32,14 @@ describe('orderRouteStops', () => {
     ]);
   });
 
-  it('groups a not-yet-set-up complex by address', () => {
+  it('keeps the file order for a complex that is not set up yet', () => {
     const ns = { kind: 'address', status: 'not-set-up' };
     const out = orderRouteStops([
       s({ street: 'X', unit: '3', order: 1, key: 'X', place: ns }),
       s({ street: 'Y', order: 2 }),
       s({ street: 'X', unit: '1', order: 3, key: 'X', place: ns }),
     ]);
-    expect(out.map((x) => x.street + x.unit)).toEqual(['X1', 'X3', 'Y']);
+    expect(out.map((x) => x.street + x.unit)).toEqual(['X3', 'Y', 'X1']);
   });
 });
 
@@ -54,5 +54,15 @@ describe('buildRoutes', () => {
     expect(routes[0]).toMatchObject({ households: 2, bags: 3, problems: 1, status: 'attention' });
     expect(routes[0].stops.map((x) => x.number)).toEqual([1, 2]);
     expect(routes[1]).toMatchObject({ driver: 'Sam', status: 'ready' });
+  });
+});
+
+import { routeParts } from '../src/lib/routes.js';
+describe('routeParts', () => {
+  it('splits code and area', () => {
+    expect(routeParts('01a-S.Greensboro, Kingswood')).toEqual({ code: '01a', area: 'S.Greensboro, Kingswood' });
+    expect(routeParts('Tue 03 · Carrboro')).toEqual({ code: 'Tue 03', area: 'Carrboro' });
+    expect(routeParts('Route 12')).toEqual({ code: '12', area: '' });
+    expect(routeParts('Driver Ana')).toEqual({ code: 'Driver Ana', area: '' });
   });
 });

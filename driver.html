@@ -2,14 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="referrer" content="no-referrer" />
-    <title>TABLE Driver Check-in</title>
-    <meta name="description" content="Check off TABLE deliveries as you drop them off." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- The route is in the #fragment, which browsers never send to any server, whatever this says.
+         "origin" (not "no-referrer") because OpenStreetMap's map tiles require a Referer. -->
+    <meta name="referrer" content="origin" />
+    <meta name="theme-color" content="#c8102e" />
+    <title>TABLE Driver</title>
+    <meta name="description" content="TABLE delivery routes on your phone: map, next stop, and delivery photos." />
+    <link rel="manifest" href="/driver.webmanifest" />
+    <link rel="apple-touch-icon" href="/driver-icon-180.png" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e0435a'/%3E%3Cpath d='M9 11h14M16 11v12' stroke='white' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
   </head>
   <body>
-    <main id="app" class="d-main"></main>
+    <div id="app"></div>
+    <noscript><p style="padding:16px">The TABLE driver app needs JavaScript turned on.</p></noscript>
     <script type="module" src="/src/driver/main.js"></script>
   </body>
 </html>
