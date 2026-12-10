@@ -67,6 +67,7 @@ a { color: inherit; }
 .d-addr { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
 .d-where { font-weight: 700; color: var(--accent-strong); }
 .d-where.big { font-size: 1.3rem; }
+.d-packet { display: block; margin-top: 4px; font-weight: 700; color: var(--red, #c8102e); }
 .d-badge { flex: none; font-size: 0.75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; max-width: 40%; }
 .d-badge.ok { background: var(--ok-soft); color: var(--ok); }
 .d-badge.warn { background: var(--warn-soft); color: var(--warn); }

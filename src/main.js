@@ -19,6 +19,7 @@ import { loadFile, ACCEPT } from './ui/fileLoad.js';
 import { renderWeek } from './ui/week.js';
 import { renderRoutePanel } from './ui/routePanel.js';
 import { renderDrivers } from './ui/driversView.js';
+import { renderFamilies } from './ui/familiesView.js';
 import { renderSettings } from './ui/settingsView.js';
 import { renderColumns } from './ui/columnsView.js';
 import { openSearch } from './ui/search.js';
@@ -105,6 +106,7 @@ export const app = {
 function renderSidebar() {
   const nav = [
     ['week', 'This week', hasWeek() ? state.routes.length : ''],
+    ['families', 'New families', state.families.list.filter((f) => !f.weeks.length || f.weeks.includes(state.fileName)).length || ''],
     ['drivers', 'Drivers', state.drivers.length || ''],
     ['settings', 'Settings', ''],
   ];
@@ -183,7 +185,7 @@ export function render() {
   closePicker();
   renderSidebar();
   renderTopbar();
-  const views = { week: renderWeek, drivers: renderDrivers, settings: renderSettings, columns: renderColumns };
+  const views = { week: renderWeek, families: renderFamilies, drivers: renderDrivers, settings: renderSettings, columns: renderColumns };
   (views[state.view] || renderWeek)(main, app);
   const showPanel = state.view === 'week' && Boolean(state.panelRoute);
   panel.hidden = !showPanel;
@@ -243,6 +245,7 @@ export function applyTheme() {
 async function start() {
   applyTheme();
   state.drivers = local.loadDrivers();
+  state.families = local.loadFamilies();
   state.weekAssign = local.loadAssignments();
   state.day = local.loadUi().day || 'all';
   try {
@@ -258,7 +261,7 @@ async function start() {
     // IndexedDB blocked (some private windows): the app still works for this session.
   }
   if (restoreWeek()) {
-    state.lookups = state.fileHasRoutes ? new Map() : await cachedPoints(state.baseStops).catch(() => new Map());
+    state.lookups = await cachedPoints(state.baseStops).catch(() => new Map());
   }
   recompute();
   render();

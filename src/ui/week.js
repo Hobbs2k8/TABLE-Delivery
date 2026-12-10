@@ -43,7 +43,8 @@ function driverFlags(r) {
 
 function statusCell(r) {
   const cls = r.statusText === 'Ready' ? 'status-ready' : 'status-warn';
-  return html`<span class="${cls}">${r.statusText}</span>`;
+  const fresh = r.stops.filter((s) => s.newFamily).length;
+  return html`<span class="${cls}">${r.statusText}</span>${fresh ? html` <span class="flag flag-new" title="Bring welcome packets: see the route's stops">${fresh} new ${fresh === 1 ? 'family' : 'families'}</span>` : ''}`;
 }
 
 function routeRow(r, i, routes) {

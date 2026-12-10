@@ -24,7 +24,7 @@ export function openWarnings(anchor, app) {
 
   const items = mapItems();
   const byKind = state.warnings.reduce((m, w) => ((m[w.kind] ||= []).push(w), m), {});
-  const names = { 'missing-stop': 'Missing stop numbers', 'not-on-sheet': 'In MASTER, not on a route sheet', 'not-in-master': 'On a route sheet, not in MASTER', skipped: 'Rows left out' };
+  const names = { 'missing-stop': 'Missing stop numbers', 'not-on-sheet': 'In MASTER, not on a route sheet', 'not-in-master': 'On a route sheet, not in MASTER', skipped: 'Rows left out', totals: "Totals don't match the sheet", unreadable: "Tabs that couldn't be read", 'no-bags': 'No bag counts', 'no-day': 'No delivery day', 'master-only': 'Read from MASTER only' };
   const complexes = items.find((i) => i.kind === 'setup-complex');
   const others = items.filter((i) => i.kind !== 'setup-complex');
   mount(

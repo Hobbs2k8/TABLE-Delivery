@@ -5,8 +5,9 @@
 // fragment to the web host (GitHub Pages), so the stop list only exists on
 // the driver's phone and, once they tap "Delivered", in TABLE's Google Sheet.
 // No names, phones, notes or diet details go in: only what a driver needs to
-// find the door (stop number, street, unit, building, bags, map point, and the
-// coordinator's own hint for that building or pin).
+// find the door and hand over the right bags (stop number, street, unit,
+// building, bags, map point, the coordinator's own hint for that building or
+// pin, the household's language, and whether to bring a welcome packet).
 //
 // Version 2 adds each stop's map point (so the driver app can show it on a map)
 // and the building/pin hint. Version 1 links (already printed) still open.
@@ -72,6 +73,13 @@ export function routePayload(route, { url = '', key = '', week, lookups }) {
     towns.push(t || '');
     return towns.length - 1;
   };
+  const langs = [];
+  const langIndex = (l) => {
+    const t = String(l || '').trim();
+    if (!t || t === '-') return 0;
+    if (!langs.includes(t)) langs.push(t);
+    return langs.indexOf(t) + 1; // 0 = not listed
+  };
   const stops = route.stops.map((s) => {
     const pt = mapPoint(s, lookups);
     const note = String(s.place?.note || '').trim().slice(0, NOTE_MAX);
@@ -86,11 +94,15 @@ export function routePayload(route, { url = '', key = '', week, lookups }) {
       pt ? round5(pt.lng) : null,
       pt?.pinned ? 1 : 0,
       note,
+      langIndex(s.language),
+      s.newFamily ? 1 : 0, // welcome packet
     ];
     while (row.length > 6 && (row[row.length - 1] === '' || row[row.length - 1] == null || row[row.length - 1] === 0)) row.pop();
     return row;
   });
-  return { v: PAYLOAD_VERSION, r: route.title, d: route.day || '', w: week, u: url, k: key, t: towns, s: stops };
+  const out = { v: PAYLOAD_VERSION, r: route.title, d: route.day || '', w: week, u: url, k: key, t: towns, s: stops };
+  if (langs.length) out.l = langs; // older driver pages ignore it
+  return out;
 }
 
 export function encodePayload(payload) {
@@ -119,7 +131,7 @@ const finite = (n) => (n !== null && n !== '' && n !== undefined && Number.isFin
 
 /**
  * Stops as the driver page uses them: { number, street, unit, building, bags, city,
- * lat, lng (or null), pinned, note, destination }.
+ * lat, lng (or null), pinned, note, language, newFamily, destination }.
  * destination is what Google Maps is sent to: the exact pin when there is one, otherwise the street address.
  */
 export function stopsFromPayload(p) {
@@ -130,6 +142,8 @@ export function stopsFromPayload(p) {
     let lng = null;
     let pinned = false;
     let note = '';
+    const language = p.l?.[Number(row[10]) - 1] || '';
+    const newFamily = Boolean(row[11]);
     if (p.v === 1) {
       // Version 1 stored a pinned stop's "lat,lng" text as the 7th value.
       const m = String(row[6] || '').match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
@@ -142,7 +156,7 @@ export function stopsFromPayload(p) {
       note = String(row[9] || '');
     }
     const address = [street, city, 'NC'].filter(Boolean).join(', ');
-    return { number, street, unit, building, bags, city, lat, lng, pinned, note, destination: pinned ? `${lat.toFixed(5)},${lng.toFixed(5)}` : address };
+    return { number, street, unit, building, bags, city, lat, lng, pinned, note, language, newFamily, destination: pinned ? `${lat.toFixed(5)},${lng.toFixed(5)}` : address };
   });
 }
 

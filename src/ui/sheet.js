@@ -1,6 +1,7 @@
 // The printed driver sheet: header, QR codes, numbered stop table.
 // Paper only; the on-screen route view is ui/routePanel.js.
 
+import { packetText } from '../lib/newFamilies.js';
 import QRCode from 'qrcode';
 import { html, raw } from './dom.js';
 import { deliveryDate } from '../lib/drivers.js';
@@ -64,19 +65,23 @@ export function sheetDate(route) {
 export function renderSheet(route) {
   const { code, area } = routeParts(route.name);
   let prevBuilding = null;
+  let prevNote = '';
   const rows = route.stops.map((s) => {
     const b = s.place.buildingId || null;
     const groupStart = b && b !== prevBuilding && s.number > 1;
     prevBuilding = b;
     const regular = (s.bags ?? 0) - (s.special ?? 0);
-    const notes = [s.place.note, s.notes].filter(Boolean);
+    // One note shared by a run of households (TABLE merges that cell) prints once.
+    const same = s.notes && s.notes === prevNote;
+    prevNote = s.notes || '';
+    const notes = [s.place.note, same ? '″ same as above' : s.notes].filter(Boolean);
     return html`
       <tr class="${[groupStart && 'group-start', s.newFamily && 'new-family'].filter(Boolean).join(' ')}">
         <td class="stop-num">${s.number}</td>
         <td class="addr-cell">
           <div class="addr">${s.street}</div>
           <div class="town">${s.city}</div>
-          ${s.newFamily ? html`<div class="newfam">New family: welcome packet${s.language && !/^english$/i.test(s.language) ? ` (${s.language})` : ''}</div>` : ''}
+          ${s.newFamily ? html`<div class="newfam">New family · ${packetText(s.language)}</div>` : ''}
         </td>
         <td>${aptCell(s)}</td>
         <td class="bags">${regular}</td>

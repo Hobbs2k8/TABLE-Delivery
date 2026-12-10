@@ -4,6 +4,7 @@ A free web app for TABLE's weekly food deliveries (Orange County, NC). The volun
 
 - reads TABLE's **Current Numbers** workbook as-is (the per-route sheets are the stop list; MASTER adds days and family last names) or a Routific export
 - **This week**: one table of routes (Tue / Wed / Thu / All) with inline driver assignment, bulk print / copy / swap, day totals, and a detail panel per route
+- **New families**: preview which route and day a prospective family would get without adding them to any route, activate them after the call, and their first delivery is flagged "New family · Welcome packet: [language]" on the printed sheet, the route panel and the driver's phone. Guide and demo script: [docs/NEW-FAMILIES.md](docs/NEW-FAMILIES.md)
 - **Drivers**: saved usual routes and days pre-fill each new week; this week's changes never touch a saved preference unless you click *Make usual*
 - global search (`/` or ⌘K): routes, addresses, family last names, drivers
 - **makes the routes** when the file has none: start at TABLE, ≤30 bags, <2 hours, no drive back, spread over Tue/Wed/Thu (optional: most stops per route, e.g. 10 so each route is one Maps link)
@@ -33,7 +34,8 @@ Family data (names, phones, unit numbers) must **never** leave the browser.
 | Complex street address (street, city, state, ZIP), once per complex | OpenStreetMap Nominatim | `src/services/geocode.js` |
 | A latitude/longitude, once per complex | Overpass API (OSM buildings) | `src/services/buildings.js` |
 | Map tile requests | NC OneMap, USGS, OpenStreetMap | `src/services/tiles.js` |
-| Household street addresses (street, town), **only** if the coordinator clicks “Find on the map” on the Make routes card and confirms | OpenStreetMap Nominatim | `src/services/geocode.js` (`findMany`) |
+| Household street addresses (street, town), **only** if the coordinator clicks “Find on the map” on the Make routes card and confirms, or **Map this week's routes** on New families | OpenStreetMap Nominatim | `src/services/geocode.js` (`findMany`) |
+| A prospective family's street address (street, town, ZIP; no unit, no name), when staff click **Preview route** on New families | OpenStreetMap Nominatim | `src/services/geocode.js` (`findAddress`) |
 | Saved complexes, house pins and the address list (street addresses, units, building/door pins, unit rules; no names), **only** when check-in is set up | TABLE's own Apps Script web app (TABLE's Google account) | `src/store/sync.js` |
 | From drivers' phones: each tap (route, stop #, street, unit, building, bags, time, optional photo and note; no names) | TABLE's own Apps Script web app | `src/driver/sync.js` |
 | A delivery photo (JPEG, about 200 KB, location data removed) | TABLE's Apps Script, then TABLE's Drive folder, and by email to the household if they opted in on the Contacts tab | `src/driver/photo.js`, `src/driver/sync.js`, `apps-script/Code.gs` |
@@ -44,7 +46,7 @@ Route making itself calls no outside service: drive times are estimated from dis
 
 The address list is stored in this browser (IndexedDB) once the coordinator clicks **Start the address list**: street, town, ZIP, unit, first/last week seen, reviewed yes/no, and a pin if someone dropped one. Never names, phones, notes or diet details.
 
-That's it. Only files in `src/services/`, `src/store/sync.js` and `src/driver/` (plus the driver app's service worker, `public/driver-sw.js`, which only fetches the app's own files and map tiles) may call `fetch` to another site. A driver's GPS position is used on the phone and is never sent anywhere. The uploaded file is parsed in the browser. The parsed week (households, diet notes, last names), drivers (names, phones) and assignments are saved in **this browser's localStorage** (`src/store/local.js`) so the app reopens where it was; they are never sent anywhere, and Settings → Clear all data removes them. Saved complexes/pins contain street addresses, building pins and unit *rules*, never names. Printed sheets carry no household names or phone numbers.
+That's it. Only files in `src/services/`, `src/store/sync.js` and `src/driver/` (plus the driver app's service worker, `public/driver-sw.js`, which only fetches the app's own files and map tiles) may call `fetch` to another site. A driver's GPS position is used on the phone and is never sent anywhere. The uploaded file is parsed in the browser. The parsed week (households, diet notes, last names), drivers (names, phones) and assignments are saved in **this browser's localStorage** (`src/store/local.js`) so the app reopens where it was; they are never sent anywhere, and Settings → Clear all data removes them. Saved complexes/pins contain street addresses, building pins and unit *rules*, never names. Printed sheets carry no household names or phone numbers. The activated new-families list (street, unit, town, the route/day staff told the family; no names) is in localStorage too. The driver link carries each stop's language and the welcome-packet flag in its #fragment, which browsers never send to the web host; check-in taps don't include them.
 
 Driver links contain street addresses or building coordinates (never units or names). Google receives those when a driver opens the link, the same as typing the address into Maps.
 
@@ -161,6 +163,14 @@ A stop resolves to `place.kind` = `building` | `pin` | `address`, and `place.sta
 
 ### Checking a real workbook
 
+[docs/INPUT-FORMAT.md](docs/INPUT-FORMAT.md) lists exactly what the app expects from TABLE's workbook, how that compares with TABLE's real file, and what happens if TABLE changes the layout. Run this on each new week's file before relying on it. It checks the tabs and columns the app needs, and that every route tab's totals line, the HOUSEHOLDS and ALLCOUNTS tabs, and what the app read agree. It prints counts only:
+
+```bash
+node scripts/reconcile.mjs "2026_Current Numbers 11.9.xlsx"
+```
+
+`public/table-sample-workbook.xlsx` is a made-up week in the same layout. Rebuild it with `node scripts/make-sample-workbook.mjs`. `test/tableSample.test.js` reads it back and bends the layout.
+
 ```bash
 node scripts/spot-check.mjs "2026_Current Numbers 11.9.xlsx" "Route 01a,Route 13b,Route 23b"
 ```
@@ -170,7 +180,7 @@ Reads the file the way the app does and compares each named route sheet row by r
 ## Free services and their rules
 
 - **Google Maps URLs**: no key needed. Up to 9 waypoints in the app/desktop, **3 in mobile browsers**, 2,048 characters per URL. Default 10 stops per link (9 waypoints + destination); stops in the same building count once. Long routes split into even parts (11 → 6 + 5), never a lone last stop. See `lib/mapsLinks.js`.
-- **Nominatim**: max 1 request/second, results must be cached, no autocomplete. We look up once per complex and cache in IndexedDB.
+- **Nominatim**: max 1 request/second, results must be cached, no autocomplete. We look up once per complex, once per new-family preview, and (only when the coordinator clicks *Map this week's routes*) once per household street address, and cache every answer in IndexedDB. Street, town and ZIP only.
 - **Overpass**: low volume, cached per complex. Public servers are often busy; we time out after 20s, try a second server, and fall back to "Drop a pin".
 - **NC OneMap imagery** (6-inch aerial photos, NC state government), **USGS National Map imagery** (public domain, outside NC), **OpenStreetMap tiles** (light use, attribution). Attribution is shown on every map.
 

@@ -3,6 +3,7 @@
 // in Maps, bags, diet notes, language and notes, the Maps links, and building
 // pins with their fixes. Esc closes it.
 
+import { packetText } from '../lib/newFamilies.js';
 import { state, recompute } from '../state.js';
 import { destinationFor } from '../lib/mapsLinks.js';
 import { routeParts } from '../lib/routes.js';
@@ -48,7 +49,7 @@ function stopItem(s) {
     <span class="n">${s.number}</span>
     <a class="addr" href="${mapsSearch(s)}" target="_blank" rel="noopener noreferrer">${s.street}${s.unit ? `, ${s.unit}` : ''}, ${s.city}</a>
     <span class="bags"><strong>${regular}</strong>${s.special ? html` + <strong>${s.special}</strong> special` : ''}</span>
-    ${s.newFamily ? html`<span class="newfam">New family: welcome packet${s.language && !/^english$/i.test(s.language) ? ` (${s.language})` : ''}</span>` : ''}
+    ${s.newFamily ? html`<span class="newfam">New family · ${packetText(s.language)}</span>` : ''}
     ${s.dietNotes?.length ? html`<span class="line diet">${s.dietNotes.join('\n')}</span>` : ''}
     <span class="line">${[s.language, s.lastName].filter(Boolean).join(' · ')}</span>
     ${notes ? html`<span class="line notes">${notes}</span>` : ''}

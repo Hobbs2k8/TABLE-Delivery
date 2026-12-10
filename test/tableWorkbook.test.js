@@ -6,9 +6,10 @@ import { rowsToStops } from '../src/lib/columns.js';
 import { buildRoutes } from '../src/lib/routes.js';
 import { cleanText, secondFamilyMark, geocodeStreet, formatAddress, addressKey } from '../src/lib/address.js';
 
+const sum = (stops, i) => stops.reduce((n, s) => n + (Number(s[i]) || 0), 0);
 const routeSheet = (routeName, stops) => [
-  ['TOTAL: ', 0, 'REGULAR DIET: ', 0, '', 'HOUSEHOLDS: ', stops.length, 'TABLE, Inc.'],
-  ['', '', 'SPECIAL DIET: ', 0],
+  ['TOTAL: ', sum(stops, 2) + sum(stops, 3), 'REGULAR DIET: ', sum(stops, 2), '', 'HOUSEHOLDS: ', stops.length, 'TABLE, Inc.'],
+  ['', '', 'SPECIAL DIET: ', sum(stops, 3)],
   [],
   ['Delivery', 'Stop #', 'Mailing Address', 'Regular', 'Special', 'Special Diet Notes', 'Language', 'Delivery Notes'],
   ...stops.map((s, i) => [i === 0 ? routeName : '', ...s]),
