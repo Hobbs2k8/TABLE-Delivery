@@ -33,6 +33,22 @@ describe('backup', () => {
     expect(await restoreBackup(newer)).toMatchObject({ complexes: 1, pins: 0, drivers: 0 });
     expect((await get('complexes', 'c2')).name).toBe('New name');
   });
+  it('carries the route memory (door keys only) and merges it on import', async () => {
+    const entry = (week, file, savedAt, name) => ({ key: `${week}|${file}`, week, file, savedAt, routes: [{ name, day: 'Tuesday', dayOrder: 2, doors: ['1 MAIN ST|27510#2B'], driverId: 'd1' }] });
+    await setSetting('routeMemory', { version: 1, entries: [entry('2026-11-30', 'a.xlsx', '2026-11-30T10:00:00Z', '01')] });
+    const backup = JSON.parse(JSON.stringify(await makeBackup()));
+    expect(backup.routeMemory.entries).toHaveLength(1);
+    expect(backup.routeMemory.entries[0].routes[0].doors).toEqual(['1 MAIN ST|27510#2B']);
+    // On another computer: a newer copy of the same week, plus another week.
+    await setSetting('routeMemory', { version: 1, entries: [entry('2026-12-07', 'b.xlsx', '2026-12-07T10:00:00Z', '05')] });
+    const r = await restoreBackup(backup);
+    expect(r.routeWeeks).toBe(2);
+    const merged = await getSetting('routeMemory');
+    expect(merged.entries.map((e) => e.key)).toEqual(['2026-12-07|b.xlsx', '2026-11-30|a.xlsx']);
+    // Restoring the same backup again changes nothing.
+    await restoreBackup(backup);
+    expect((await getSetting('routeMemory')).entries).toHaveLength(2);
+  });
   it('rejects files that are not backups', () => {
     expect(validateBackup({ hello: 1 })).toMatch(/not a TABLE/);
     expect(validateBackup({ kind: 'table-route-sheets-backup', schemaVersion: 1, complexes: [{}], pins: [] })).toMatch(/damaged/);

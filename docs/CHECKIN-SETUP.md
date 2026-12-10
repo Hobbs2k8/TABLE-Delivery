@@ -7,6 +7,7 @@ This connects the route sheets app to a Google Sheet in **TABLE's own Google acc
 - Every tap lands in the Sheet with the time it was tapped. Photos go into a private Drive folder.
 - If a family asked to be told, they get an email with the photo when their delivery is marked delivered (text is possible but needs a paid account, see [DRIVER-APP.md](DRIVER-APP.md)).
 - Apartment building pins are shared, so every computer that runs the app sees the same setup.
+- TABLE staff can watch the day's deliveries fill in on a map, in the app's **Live** view. See [Watching deliveries live](#watching-deliveries-live).
 
 All of this lives in TABLE's Google account. The student team, GitHub and anyone else never receive it.
 
@@ -70,6 +71,39 @@ Tips:
 - "Started route" to "Finished route" for a route gives its real drive time. After a few weeks, compare it with the app's estimates.
 - If a driver taps twice, the latest tap is the one that counts.
 
+## Watching deliveries live
+
+The app's **Live** view shows every route of the day on one map and fills it in as drivers tap.
+
+### Turn it on (once, for a TABLE that already set up check-in)
+
+Live needs the newest script. Without it the Live view says "TABLE's sheet is running an older script".
+
+1. Open the Sheet, then **Extensions → Apps Script**.
+2. Replace everything in the editor with the new [`apps-script/Code.gs`](../apps-script/Code.gs) and click **Save**.
+3. Run **setup** once. It keeps your key, tabs, folder and data.
+4. **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy.** The URL stays the same, so nothing changes on printed sheets or in the app's Settings.
+
+### Using it
+
+1. On the computer you'll watch from, load this week's file (the same one the sheets were printed from) and connect check-in in **Settings** (step 5 above). The Live view draws the routes from the file loaded in that browser, so each staff computer needs both.
+2. Click **Live** in the sidebar. It opens on today if today has routes, otherwise on the day picked on **This week**. Switch days at the top.
+3. The list on the right shows each route: driver, how many stops are marked, a progress bar, when the last tap came in, and **Not started**, **On the road** or **Finished**. A route on the road with no tap for over 30 minutes says so.
+4. On the map, each stop is a dot: gray not yet, green delivered, amber problem. A thin line joins a route's stops in order. A small label with the driver's initials sits at **the last stop that driver marked**.
+5. Click a route (in the list or on the map) to zoom to it and see its stops one by one: the time each was marked, problem reasons and notes, a link to each photo, and whether the family was told. **All routes** or Esc goes back.
+
+It checks TABLE's sheet every 30 seconds while the Live view is open and the browser tab is in front, and **Refresh** checks right away.
+
+### What it is and isn't
+
+- **It is not GPS.** Drivers' locations never leave their phones. The map shows where a driver last tapped Delivered or Problem, so a driver between stops still shows at the last one.
+- **It depends on drivers tapping.** A driver who delivers without tapping shows no progress. Taps made with no signal wait on the phone and arrive later, so a route flagged as quiet may just be out of signal.
+- **Photos are private.** A photo link opens Google Drive, which shows the photo only if this browser is signed in to a Google account that can see the **TABLE delivery photos** folder. **Show photo previews** loads small previews the same way; without access they say "Preview not available".
+- **A stop with no map point** (no building, pin, file coordinates or lookup) is in the route's list but not on the map. The route says how many.
+- **Taps for routes not in this file** (a renamed route, or a sheet printed from another file) are listed under the route list instead of drawn.
+- **Google's limits.** Apps Script limits how much a script can run each day. Each open Live screen asks once every 30 seconds, only while it is in front, and waits longer when the sheet doesn't answer. A few staff screens during deliveries is fine; close the tab when you're done. Live reads the newest 3,000 rows of the Deliveries tab, usually several weeks of taps.
+- Live only reads. It never changes the Sheet, and it never reads the **Contacts** tab.
+
 ## Telling families (optional)
 
 Nobody is messaged until a family is listed on the **Contacts** tab with **Notify by** filled in. Street, unit, email and phone go there by hand. The full rules, quotas and the text-message caveats are in [DRIVER-APP.md](DRIVER-APP.md#telling-families-their-food-arrived). Read them before turning it on: this is TABLE's decision and TABLE's consent record, not the app's.
@@ -85,6 +119,8 @@ Nobody is messaged until a family is listed on the **Contacts** tab with **Notif
 - **"TABLE's sheet did not accept the key"**: the key in the app doesn't match. Run `setup` again and copy the key from the log.
 - **Changed or updated the script?** Paste it, run `setup` again (it adds anything new and keeps your key), then use **Deploy → Manage deployments → Edit → Version: New version**, so the URL stays the same.
 - **Family not told:** read the **Family notified** cell on that row. It says why.
+- **Live says "older script"**: paste the new `Code.gs`, run `setup`, and deploy a **New version** (see [Turn it on](#turn-it-on-once-for-a-table-that-already-set-up-check-in)).
+- **Live shows no progress but drivers say they tapped:** check the day picker and that this computer has the same week's file loaded. Then look for the taps on the **Deliveries** tab: if they are there with another **Week of**, the sheets were printed from a file loaded in a different week.
 - **Optional script properties** (Project Settings → Script properties): `ORG_NAME`, `CONTACT_LINE`, `REPLY_TO`, and `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM` for texting. See [DRIVER-APP.md](DRIVER-APP.md#optional-settings).
 - **Key leaked, or a driver keeps sending junk:** run `newKey` in the Apps Script editor, paste the new key into the app, and print new sheets. Old sheets stop working.
 - **Driver has no signal:** taps wait on the phone and send by themselves when signal comes back, as long as they open the page again.

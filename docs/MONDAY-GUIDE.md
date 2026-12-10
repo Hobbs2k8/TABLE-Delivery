@@ -9,10 +9,12 @@ For TABLE staff. Five minutes most weeks.
 3. **Drop the file anywhere on the page**, or click **Replace file** (top right).
    - The routes table opens. Last week's file is replaced; drivers' usual routes are filled in.
    - A new file layout asks you to **Match columns** once. After that it's remembered.
+   - **No routes in the file?** Click **Keep last week's routes**. Every household stays on the route it was on, in the same order, so drivers get the same route as last week; new households are added where they add the least driving. A short list shows what changed (for example "Tue 03 +2 new, -1 gone") and any route that is now over the limits. Use **Make all routes fresh** only when TABLE wants every route redone: households and route numbers can then change.
 4. **Pick a day** (Tue / Wed / Thu) above the table.
 5. **Check the Driver column.**
    - Click a driver cell, type a name, press Enter. Type a new name to add a driver.
    - Changes are for this week only. To keep one, click **Make usual** next to it.
+   - If TABLE renamed the routes, a driver with a saved usual route gets the route most like the one they drove last time (at least half the stops the same), with a note such as "Most like Sam's last route: 8 of 10 stops the same".
    - To swap two drivers: tick both rows, click **Swap drivers**.
    - "No driver" and "Also 03b" (booked twice that day) show in quiet text.
 6. **Print**: the red **Print** button prints the day's routes (or the ticked ones).
@@ -30,4 +32,4 @@ For TABLE staff. Five minutes most weeks.
 - **Search**: press `/` and type a route, address, family last name or driver.
 - **Keyboard**: arrows move between routes, Enter opens one, Esc closes it, Space ticks it.
 - **Saved** (top bar) means everything is stored in this browser. Nothing is sent anywhere.
-- **Settings → Export backup** after changing drivers or pins; keep the file on the shared drive. **Import backup** on a new computer.
+- **Settings → Export backup** after changing drivers or pins; keep the file on the shared drive. **Import backup** on a new computer. The backup also carries the remembered routes, so a new computer can keep last week's routes too.

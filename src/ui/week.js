@@ -3,7 +3,7 @@
 // open it in the detail panel; arrows move between rows; Space selects.
 
 import { state, recompute, hasWeek, visibleRoutes, routeDays, totalsOf, setRouteDriver, setWeekAssign, saveDrivers } from '../state.js';
-import { isUsual, usualDriverOf, swap, promote, newDriver, dayShort } from '../lib/drivers.js';
+import { isUsual, usualDriverOf, swap, promote, newDriver, dayShort, likeness, bestLikeness, MATCH_SHARE } from '../lib/drivers.js';
 import { routeParts } from '../lib/routes.js';
 import { num, plural } from '../lib/text.js';
 import { newId } from '../store/db.js';
@@ -33,8 +33,11 @@ function driverFlags(r) {
     const driver = state.drivers.find((d) => d.id === r.driverId);
     if (!isUsual(driver, r)) {
       const usual = usualDriverOf(state.drivers, r);
+      // Picked because it is most like the route this driver had last time (route memory).
+      const like = likeness(r, driver, state.profiles.get(driver.id));
+      const why = like && like.ratio >= MATCH_SHARE ? `Most like ${driver.name.split(' ')[0]}'s last route: ${like.shared} of ${like.total} stops the same` : '';
       out.push(
-        html`<span class="inline-action muted" title="${usual ? `Usually ${usual.name}. ` : ''}This week only">${usual ? `Usually ${usual.name.split(' ')[0]} · ` : 'This week only · '}<button class="link-btn" data-promote="${r.id}" title="Make this ${driver.name.split(' ')[0]}'s usual route">Make usual</button></span>`,
+        html`<span class="inline-action muted" title="${usual ? `Usually ${usual.name}. ` : why ? `${why}. ` : ''}This week only">${usual ? `Usually ${usual.name.split(' ')[0]} · ` : why ? `${why} · ` : 'This week only · '}<button class="link-btn" data-promote="${r.id}" title="Make this ${driver.name.split(' ')[0]}'s usual route">Make usual</button></span>`,
       );
     }
   }
@@ -261,11 +264,19 @@ function wire(main, app, routes, printTarget) {
 /** Open the driver picker for a route. Changes apply to this week only. */
 export function pickDriver(anchor, routeId, app, rerender) {
   const r = state.routes.find((x) => x.id === routeId);
+  // Who drove most of these doors last time (route memory): suggested even below the auto-fill share.
+  const best = bestLikeness(r, state.drivers, state.profiles);
+  const like = (d) => {
+    const l = likeness(r, d, state.profiles.get(d.id));
+    return l && (l.ratio >= MATCH_SHARE || best?.driver.id === d.id) ? l : null;
+  };
   const options = [...state.drivers]
-    .sort((a, b) => Number(isUsual(b, r)) - Number(isUsual(a, r)) || a.name.localeCompare(b.name))
+    .sort((a, b) => Number(isUsual(b, r)) - Number(isUsual(a, r)) || (like(b)?.shared ?? 0) - (like(a)?.shared ?? 0) || a.name.localeCompare(b.name))
     .map((d) => {
       const busy = state.routes.filter((x) => x.id !== routeId && x.day === r.day && x.driverId === d.id).map((x) => routeParts(x.name).code);
-      return { id: d.id, label: d.name || '(no name)', hint: isUsual(d, r) ? 'usual' : busy.length ? `on ${busy.join(', ')}` : '' };
+      const l = like(d);
+      const hint = isUsual(d, r) ? 'usual' : [l && `${l.shared} of ${l.total} stops like last time`, busy.length && `on ${busy.join(', ')}`].filter(Boolean).join(' · ');
+      return { id: d.id, label: d.name || '(no name)', hint };
     });
   const before = { ...state.weekAssign.byRoute };
   const undo = () => (setWeekAssign(before), rerender(routeId));

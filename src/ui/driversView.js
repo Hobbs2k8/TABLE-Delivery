@@ -7,11 +7,26 @@ import { routeParts } from '../lib/routes.js';
 import { newId } from '../store/db.js';
 import { html, raw, mount, icons, toast } from './dom.js';
 
+/** "01a Tue", or "Tue 03" for made routes whose code already says the day. */
+function routeLabel(r) {
+  const code = routeParts(r.name).code;
+  return `${code}${r.day && !code.startsWith(dayShort(r.day)) ? ` ${dayShort(r.day)}` : ''}`;
+}
+
 function thisWeek(d) {
   return state.routes
     .filter((r) => r.driverId === d.id)
-    .map((r) => `${routeParts(r.name).code}${r.day ? ` ${dayShort(r.day)}` : ''}`)
+    .map(routeLabel)
     .join(', ');
+}
+
+/** "Last drove 01a Tue, week of Nov 30" from the route memory (this file's own routes left out). */
+function lastDrove(d) {
+  const p = state.profiles.get(d.id);
+  if (!p) return '';
+  const routes = p.routes.map(routeLabel);
+  const week = new Date(`${p.week}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return `Last drove ${[...new Set(routes)].join(', ')}, week of ${week}`;
 }
 
 function row(d) {
@@ -21,7 +36,7 @@ function row(d) {
     <td><input class="cell-input" data-field="usualRoutes" value="${d.usualRoutes.map(canonicalCode).join(', ')}" aria-label="Usual routes" /></td>
     <td><span class="day-toggles" role="group" aria-label="Usual days">${DAYS.map((day) => html`<button data-day="${day}" aria-pressed="${d.usualDays.includes(day)}">${dayShort(day)}</button>`)}</span></td>
     <td><input class="cell-input" data-field="notes" value="${d.notes}" aria-label="Notes" /></td>
-    <td class="muted">${thisWeek(d)}</td>
+    <td class="muted">${thisWeek(d)}${lastDrove(d) ? html`<div class="small">${lastDrove(d)}</div>` : ''}</td>
     <td class="col-num"><button class="icon-btn" data-delete aria-label="Delete ${d.name}">${raw(icons.close)}</button></td>
   </tr>`;
 }
