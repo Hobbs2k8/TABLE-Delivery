@@ -116,7 +116,7 @@ export function renderFamilies(main, app) {
       ${fitSection()}
 
       <h2 class="fam-h">Activated families</h2>
-      <p class="muted small">When an activated family's address first appears in a weekly file, their stop is flagged <strong>New family: welcome packet</strong>, with their language, on the printed sheet, the route panel and the driver's phone.</p>
+      <p class="muted small">When an activated family's address first appears in a weekly file, their stop is flagged <strong>New family · Welcome packet: [language]</strong> on the printed sheet, the route panel and the driver's phone.</p>
       ${list.length
         ? html`<div class="table-wrap"><table class="grid fam-list" aria-label="Activated families">
             <thead><tr><th>Address</th><th>Told family</th><th>Activated</th><th>This week</th><th></th></tr></thead>
