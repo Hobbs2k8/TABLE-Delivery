@@ -53,8 +53,12 @@ function fitSection() {
     ${preview.error ? html`<p class="warn-text">${preview.error}</p>` : ''}
     ${preview.point && coverage < 0.9
       ? html`<div class="fam-note">
-          <span>${fit.mapped} of ${fit.total} households on this week's routes have a map point, so the nearest route may be missed.
-          ${mapping.running ? html`Looking up <span data-map-progress>${mapping.done}</span> of ${mapping.total}…` : html`Looking up the other ${plural(left, 'address', 'addresses')} takes about ${Math.max(1, Math.round(left / 55))} min, once: later weeks reuse them. Only street addresses are sent.`}</span>
+          <span>${fit.mapped
+            ? `Only ${fit.mapped} of this week's ${fit.total} households are on the map, so a nearer route may be missed.`
+            : `None of this week's ${fit.total} households are on the map yet, so routes are matched by street, not distance.`}
+          ${mapping.running
+            ? html`Looking up <span data-map-progress>${mapping.done}</span> of ${mapping.total} street addresses…`
+            : html`Putting them on the map means looking up ${plural(left, 'street address', 'street addresses')} (a building counts once). That takes about ${Math.max(1, Math.round(left / 55))} min the first time; later weeks reuse the answers. Only street addresses are sent.`}</span>
           ${mapping.running ? html`<button class="btn btn-small" data-map-stop>Stop</button>` : html`<button class="btn btn-small" data-map-all>Map this week's routes</button>`}
         </div>`
       : ''}
@@ -116,7 +120,7 @@ export function renderFamilies(main, app) {
       ${fitSection()}
 
       <h2 class="fam-h">Activated families</h2>
-      <p class="muted small">When an activated family's address first appears in a weekly file, their stop is flagged <strong>New family: welcome packet</strong>, with their language, on the printed sheet, the route panel and the driver's phone.</p>
+      <p class="muted small">When an activated family's address first appears in a weekly file, their stop is flagged <strong>New family · Welcome packet: [language]</strong> on the printed sheet, the route panel and the driver's phone.</p>
       ${list.length
         ? html`<div class="table-wrap"><table class="grid fam-list" aria-label="Activated families">
             <thead><tr><th>Address</th><th>Told family</th><th>Activated</th><th>This week</th><th></th></tr></thead>
