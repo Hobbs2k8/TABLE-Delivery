@@ -13,6 +13,8 @@
   .sheet:last-child { break-after: auto; }
 
   .sheet-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16pt; padding-bottom: 6pt; border-bottom: 2pt solid #000; margin-bottom: 8pt; }
+  .sheet-logo { flex: none; height: 34pt; width: auto; align-self: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sheet-name { flex: 1; }
   .sheet-title { font-size: 24pt; font-weight: 700; line-height: 1; }
   .sheet-area { font-size: 12pt; margin-top: 3pt; }
   .sheet-facts { display: grid; grid-template-columns: auto auto; gap: 1pt 10pt; margin: 0; font-size: 11pt; }

@@ -177,9 +177,9 @@ export async function openComplexSetup(app, { candidate, complexId, focusUnit } 
     for (const f of osmBuildings) {
       const taken = used.has(f.osmId);
       const poly = L.polygon(f.outline, {
-        color: taken ? '#e0435a' : '#ffffff',
+        color: taken ? '#e54a54' : '#ffffff',
         weight: 2,
-        fillColor: taken ? '#e0435a' : '#ffffff',
+        fillColor: taken ? '#e54a54' : '#ffffff',
         fillOpacity: taken ? 0.25 : 0.12,
       }).addTo(outlineLayer);
       if (f.label) poly.bindTooltip(f.label, { direction: 'center', className: 'osm-tip' });

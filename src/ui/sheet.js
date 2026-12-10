@@ -102,6 +102,7 @@ export function renderSheet(route) {
   return html`
     <article class="sheet">
       <header class="sheet-head">
+        <img class="sheet-logo" src="${import.meta.env.BASE_URL}table-logo.png" alt="TABLE" />
         <div class="sheet-name">
           <div class="sheet-title">Route ${code}</div>
           ${area ? html`<div class="sheet-area">${area}</div>` : ''}

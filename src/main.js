@@ -3,6 +3,8 @@
 // No wizard: a loaded file stays loaded (store/local.js) until replaced.
 
 import 'leaflet/dist/leaflet.css';
+import '@fontsource/arvo/latin-400.css';
+import '@fontsource/arvo/latin-700.css';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/print.css';
@@ -115,7 +117,9 @@ function renderSidebar() {
     sidebar,
     html`
       <a class="logo" href="./" aria-label="TABLE Route Sheets">
-        <span class="logo-word">TABLE</span><span class="logo-sub">Route sheets</span>
+        <img class="logo-img logo-light" src="${import.meta.env.BASE_URL}table-logo.png" alt="TABLE" width="70" height="40" />
+        <img class="logo-img logo-dark" src="${import.meta.env.BASE_URL}table-logo-dark.png" alt="TABLE" width="70" height="40" />
+        <span class="logo-sub">Route sheets</span>
       </a>
       <button class="icon-btn menu-toggle" data-menu aria-label="Menu" aria-expanded="${sidebar.classList.contains('open')}">${raw(icons.menu)}</button>
       <nav aria-label="Views">
