@@ -1,4 +1,4 @@
-# Runs the tests, builds the site, and publishes it to GitHub Pages on every push to main.
+# Runs the tests, builds the site and the demo (at /demo/), and publishes them to GitHub Pages on every push to main.
 # One-time setup: repo Settings → Pages → Source: "GitHub Actions".
 name: Deploy to GitHub Pages
 
@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # The demo for testers (docs/DEMO.md), published at /demo/ next to the real app.
+      - run: npx vite build --mode demo --outDir dist/demo
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

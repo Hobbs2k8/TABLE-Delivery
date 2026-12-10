@@ -14,6 +14,7 @@ function makeSheet(name) {
     appendRow: (r) => rows.push([...r]),
     setFrozenRows() {},
     getLastRow: () => rows.length,
+    getLastColumn: () => rows.reduce((n, r) => Math.max(n, r.length), 0),
     getDataRange: () => ({ getValues: () => rows.map((r) => [...r]) }),
     getRange: (row, col, numRows = 1, numCols = 1) => ({
       setFontWeight() {
@@ -65,6 +66,7 @@ export function fakeGoogle() {
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v), deleteProperty: (k) => props.delete(k) }) },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ({
+        getSpreadsheetTimeZone: () => 'America/New_York',
         getSheetByName: (n) => sheets.get(n) || null,
         insertSheet: (n) => {
           const s = makeSheet(n);

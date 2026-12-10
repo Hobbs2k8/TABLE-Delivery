@@ -35,18 +35,84 @@ export function isUsual(driver, route) {
   return !driver.usualDays.length || !route.day || driver.usualDays.includes(route.day);
 }
 
+// A route is "most like" a driver's last route when at least this share of
+// stops is the same (shared doors / the bigger of the two routes).
+export const MATCH_SHARE = 0.5;
+
+/**
+ * How much of this route a driver drove most recently. route: { day, doors }
+ * (door keys); profile: { week, routes: [{ name, day, doors }] } from
+ * lib/stableRoutes.driverProfiles. Usual days, when set, must include the
+ * route's day. Returns { shared, total, ratio, name, week } or null.
+ */
+export function likeness(route, driver, profile) {
+  if (!driver || !profile?.routes?.length || !route.doors?.length) return null;
+  if (driver.usualDays.length && route.day && !driver.usualDays.includes(route.day)) return null;
+  const doors = new Set(route.doors);
+  let best = null;
+  for (const past of profile.routes) {
+    const theirs = new Set(past.doors);
+    let shared = 0;
+    for (const d of theirs) if (doors.has(d)) shared++;
+    if (!shared) continue;
+    const ratio = shared / Math.max(doors.size, theirs.size);
+    if (!best || shared > best.shared || (shared === best.shared && ratio > best.ratio)) best = { shared, total: doors.size, ratio, name: past.name, week: profile.week };
+  }
+  return best;
+}
+
+/** The driver whose last route is most like this one (for the driver picker). Returns { driver, ...likeness } or null. */
+export function bestLikeness(route, drivers, profiles) {
+  let best = null;
+  for (const d of drivers) {
+    const l = likeness(route, d, profiles?.get(d.id));
+    if (l && (!best || l.shared > best.shared || (l.shared === best.shared && l.ratio > best.ratio))) best = { driver: d, ...l };
+  }
+  return best;
+}
+
 /**
  * This week's starting assignments: each route gets the driver who usually
  * drives it, or a saved driver whose name matches the file's driver column.
+ *
+ * With profiles (what each driver drove last, by door), a driver whose usual
+ * routes match no route this week (TABLE renamed them, or routes were made
+ * fresh) gets the route most like their last one, if at least MATCH_SHARE of
+ * the stops are the same. Never a route that already has a driver, never a
+ * second route the same day. Drivers with no usual route are only suggested
+ * (week-only choices don't carry over).
+ *   allRoutes: every route this week (routes may be only the undecided ones)
+ *   assigned: this week's choices so far { routeId: driverId | null }
  * Returns { routeId: driverId | null }.
  */
-export function prefill(routes, drivers) {
+export function prefill(routes, drivers, { profiles = null, allRoutes = routes, assigned = {} } = {}) {
   const byName = new Map(drivers.map((d) => [d.name.trim().toLowerCase(), d]));
   const out = {};
   for (const r of routes) {
     const usual = drivers.find((d) => isUsual(d, r));
     const named = r.fileDriver ? byName.get(r.fileDriver.trim().toLowerCase()) : null;
     out[r.id] = (usual || named)?.id ?? null;
+  }
+  if (!profiles?.size) return out;
+
+  const taken = { ...assigned, ...out };
+  const busy = new Set(allRoutes.filter((r) => taken[r.id]).map((r) => `${taken[r.id]}|${r.day}`));
+  const eligible = drivers.filter((d) => profiles.has(d.id) && d.usualRoutes.length && !allRoutes.some((r) => isUsual(d, r)));
+  const pairs = [];
+  for (const r of routes) {
+    if (out[r.id]) continue;
+    for (const d of eligible) {
+      const l = likeness(r, d, profiles.get(d.id));
+      if (l && l.ratio >= MATCH_SHARE) pairs.push({ r, d, l });
+    }
+  }
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  pairs.sort((a, b) => b.l.shared - a.l.shared || b.l.ratio - a.l.ratio || cmp(a.r.id, b.r.id) || cmp(a.d.id, b.d.id));
+  for (const { r, d } of pairs) {
+    const k = `${d.id}|${r.day}`;
+    if (out[r.id] || busy.has(k)) continue;
+    out[r.id] = d.id;
+    busy.add(k);
   }
   return out;
 }

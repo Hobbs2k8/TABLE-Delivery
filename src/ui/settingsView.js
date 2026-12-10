@@ -3,7 +3,7 @@
 
 import { state, recompute, hasWeek } from '../state.js';
 import { MAX_STOPS_PER_LINK } from '../lib/mapsLinks.js';
-import { setSetting } from '../store/db.js';
+import { setSetting, DB_NAME } from '../store/db.js';
 import { downloadBackup, restoreBackup } from '../store/backup.js';
 import { testConnection, status as syncStatus, enabled as syncEnabled } from '../store/sync.js';
 import * as local from '../store/local.js';
@@ -11,6 +11,7 @@ import { html, mount, toast, plural } from './dom.js';
 import { openSavedPlaces } from './savedPlaces.js';
 import { startList, openNewAddresses } from './addressList.js';
 import { loadFile } from './fileLoad.js';
+import { loadRouteMemory } from './routeMemory.js';
 
 const section = (title, desc, controls) => html`<section class="setting"><div><h2>${title}</h2>${desc ? html`<p class="desc">${desc}</p>` : ''}</div><div class="controls">${controls}</div></section>`;
 
@@ -64,7 +65,7 @@ export function renderSettings(main, app) {
 
       ${section('Sample data', 'Made-up files for trying the app.', html`<div class="row"><button class="btn" data-sample="table-sample-workbook.xlsx">TABLE workbook</button><button class="btn" data-sample="table-master-sample.xlsx">Unrouted list</button><button class="btn" data-sample="sample-week.csv">Routific export</button></div>`)}
 
-      ${section('Clear all data', 'Removes the weekly file, drivers, assignments, preferences, building pins and the address list from this browser.', html`<button class="btn btn-danger" data-clear>Clear all data</button>`)}
+      ${section('Clear all data', 'Removes the weekly file, drivers, assignments, preferences, building pins, the address list and remembered routes from this browser.', html`<button class="btn btn-danger" data-clear>Clear all data</button>`)}
 
       ${section(
         'Privacy',
@@ -88,6 +89,7 @@ export function renderSettings(main, app) {
       state.drivers = local.loadDrivers();
       state.weekAssign = local.loadAssignments();
       state.families = local.loadFamilies();
+      await loadRouteMemory();
       await app.reloadPlaces();
       toast(`Imported ${plural(r.drivers, 'driver')}, ${plural(r.complexes, 'complex', 'complexes')}, ${plural(r.pins, 'pin')}.`);
     } catch (err) {
@@ -121,7 +123,7 @@ export function renderSettings(main, app) {
     if (!confirm('Clear all data from this browser? This removes the weekly file, drivers, assignments, building pins and the address list. Export a backup first if you need them.')) return;
     local.clearAll();
     await new Promise((resolve) => {
-      const req = indexedDB.deleteDatabase('table-route-sheets');
+      const req = indexedDB.deleteDatabase(DB_NAME);
       req.onsuccess = req.onerror = req.onblocked = resolve;
     });
     location.reload();

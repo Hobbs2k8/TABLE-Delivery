@@ -52,6 +52,10 @@ File coordinates are treated as approximate. Directions for those stops use the 
 
 More stops and more map points mean a denser QR code. In testing with worst-case random coordinates, a route with 17 stops plus apartments came out at QR version 20 and 25 stops at version 22. Phone cameras read these, but a poor print will not scan. If a sheet will not scan, use *Copy message for driver* and text the link.
 
+### Watching progress (Live)
+
+With check-in set up, TABLE staff can open **Live** in the route sheets app to see every route of the day on a map, filling in as drivers tap **Delivered** or **Problem**. The driver's marker there is the last stop they marked, not their location: the phone still sends no GPS. So the more consistently drivers tap at each door, the more useful Live is. Taps sent later (no signal) land at the time they were tapped. Setup and details: [CHECKIN-SETUP.md](CHECKIN-SETUP.md#watching-deliveries-live).
+
 ### If no TABLE sheet is connected
 
 The app still works. Taps and photos stay on the phone, the route header says so, and **Mark delivered** replaces **Send delivery**. No family is told, because there is nowhere to send it from. Connect the sheet to get records and notifications: [CHECKIN-SETUP.md](CHECKIN-SETUP.md).
@@ -129,7 +133,7 @@ Sending messages to families is TABLE's decision, not the app's. Before using it
 | Data | Where it goes |
 |---|---|
 | The route (stops, map points) | In the link's `#fragment`. Never to the web host. Saved in IndexedDB on the phone. |
-| The driver's GPS position | Stays on the phone. Not sent anywhere. |
+| The driver's GPS position | Stays on the phone. Not sent anywhere, and not shown in the Live view (that shows the last stop marked). |
 | Map pictures | Requests to NC OneMap, USGS and OpenStreetMap, the same as the coordinator's map. |
 | A tap (route, stop, street, unit, time, optional note) | TABLE's Apps Script, which writes the Sheet. |
 | The delivery photo | TABLE's Apps Script, then TABLE's Drive folder and the family's email. |

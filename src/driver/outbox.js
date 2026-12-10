@@ -8,7 +8,7 @@
 
 import { routeKey } from '../lib/checkin.js';
 
-const DB = 'table-driver-checkin';
+const DB = import.meta.env.MODE === 'demo' ? 'table-driver-checkin-demo' : 'table-driver-checkin'; // the demo keeps its own
 const VERSION = 2; // 1 had outbox + done; 2 adds routes
 const KEEP_DAYS = 14;
 

@@ -13,7 +13,8 @@
 // shared storage later (Supabase, Firestore...), write a file with the same
 // five functions and swap the import in the files that use this one.
 
-const DB_NAME = 'table-route-sheets';
+// The demo build has its own database, so it never touches a real coordinator's data.
+export const DB_NAME = import.meta.env.MODE === 'demo' ? 'table-route-sheets-demo' : 'table-route-sheets';
 const DB_VERSION = 2; // 2 added 'addresses'
 export const COLLECTIONS = ['complexes', 'pins', 'settings', 'cache', 'addresses'];
 export const SCHEMA_VERSION = 1;
