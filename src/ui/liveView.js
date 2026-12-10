@@ -20,7 +20,7 @@ import { satelliteLayer, streetLayer } from '../services/tiles.js';
 import * as local from '../store/local.js';
 import { html, raw, mount, esc, icons } from './dom.js';
 
-const POLL_MS = 30000;
+const POLL_MS = import.meta.env.MODE === 'demo' ? 5000 : 30000; // the demo's pretend sheet is in this browser, so it can ask often
 const TICK_MS = 5000;
 const ORANGE_COUNTY = [36.0, -79.1];
 const SETUP_GUIDE = 'https://github.com/Hobbs2k8/TABLE-Delivery/blob/main/docs/CHECKIN-SETUP.md';
@@ -357,7 +357,7 @@ function list() {
         const { area } = routeParts(r.name);
         return html`<li><button type="button" class="live-route" data-route="${r.id}" aria-pressed="false">
           <span class="lr-top">
-            <span class="lr-driver ${r.driver ? '' : 'none'}">${r.driver || 'No driver'}</span>
+            <span class="lr-driver ${r.driver ? '' : 'none'}">${r.driver || 'No driver'}${!r.driver && r.fileDriver ? html` <span class="muted small">· file says ${r.fileDriver}</span>` : ''}</span>
             <span class="chip live-chip ${r.status}">${r.statusText}</span>
           </span>
           <span class="lr-name">${r.title}${area && !r.title.includes(area) ? ` · ${area}` : ''}${v.day === 'all' && r.day ? ` · ${dayShort(r.day)}` : ''}</span>

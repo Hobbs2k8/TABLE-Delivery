@@ -272,7 +272,18 @@ async function start() {
   configureSync(state.checkin, { pulled: () => app.reloadPlaces() });
   syncNow();
 }
-start();
+
+// The demo build (npm run build:demo) adds made-up data, a pretend TABLE sheet and a
+// guided tour. In the normal build this branch and src/demo/ are left out entirely.
+if (import.meta.env.MODE === 'demo') {
+  import('./demo/coordinator.js').then(async (demo) => {
+    demo.beforeStart();
+    await start();
+    await demo.afterStart(app);
+  });
+} else {
+  start();
+}
 
 // For the console while debugging: window.tableApp.state
 window.tableApp = app;

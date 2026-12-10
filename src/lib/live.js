@@ -80,7 +80,7 @@ const routeKey = (day, name) => `${lower(day)}|${lower(name)}`;
 
 /** "Ana Lopez" -> "AL"; no driver -> the route code ("01a"). For the driver marker. */
 export function markerLabel(route) {
-  const words = text(route.driver || route.fileDriver).split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w));
+  const words = text(route.driver).split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w));
   if (words.length) return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2)).toUpperCase();
   return routeParts(route.name || route.title).code.slice(0, 4);
 }
@@ -167,7 +167,9 @@ function progressOf(route, taps, { now, quietMinutes, lookups }) {
     name: route.name,
     title: route.title || route.name,
     day: route.day || '',
-    driver: route.driver || route.fileDriver || '',
+    // The driver assigned in the app, as on This week and the printed sheet. The file's own driver column is only a hint.
+    driver: route.driver || '',
+    fileDriver: route.driver ? '' : route.fileDriver || '',
     label: markerLabel(route),
     status,
     statusText: STATUS_TEXT[status],

@@ -24,6 +24,7 @@ No accounts, no server, no API keys. Runs entirely in the browser.
 **Live app:** https://hobbs2k8.github.io/TABLE-Delivery/
 **Picture walkthrough:** https://hobbs2k8.github.io/TABLE-Delivery/walkthrough.html ([source](public/walkthrough.html)). Note: it still shows the earlier wizard layout; retake the screenshots with `npm run walkthrough:shots` after updating the script for the new screens.
 Staff instructions: **[docs/MONDAY-GUIDE.md](docs/MONDAY-GUIDE.md)**.
+**Demo for testers:** the same app with a made-up week, a pretend Google Sheet and a guided click-and-zoom tour, built with `npm run build:demo`. Nothing is sent to anyone. See **[docs/DEMO.md](docs/DEMO.md)**.
 
 ---
 
@@ -52,7 +53,7 @@ The address list is stored in this browser (IndexedDB) once the coordinator clic
 
 The route memory is stored in this browser (IndexedDB settings, `routeMemory`) and in the JSON backup: for each of the last 8 delivery weeks, the file name and each route's name, day, stop order as door keys (street, town or ZIP, unit) and the id of the driver who had it. Never names, phones, notes or diet details. It is not sent to TABLE's Apps Script.
 
-That's it. Only files in `src/services/`, `src/store/sync.js` and `src/driver/` (plus the driver app's service worker, `public/driver-sw.js`, which only fetches the app's own files and map tiles) may call `fetch` to another site. A driver's GPS position is used on the phone and is never sent anywhere. The uploaded file is parsed in the browser. The parsed week (households, diet notes, last names), drivers (names, phones) and assignments are saved in **this browser's localStorage** (`src/store/local.js`) so the app reopens where it was; they are never sent anywhere, and Settings → Clear all data removes them. Saved complexes/pins contain street addresses, building pins and unit *rules*, never names. Printed sheets carry no household names or phone numbers. The activated new-families list (street, unit, town, the route/day staff told the family; no names) is in localStorage too. The driver link carries each stop's language and the welcome-packet flag in its #fragment, which browsers never send to the web host; check-in taps don't include them.
+That's it. Only files in `src/services/`, `src/store/sync.js` and `src/driver/` (plus the driver app's service worker, `public/driver-sw.js`, which only fetches the app's own files and map tiles) may call `fetch` to another site. The demo build (`src/demo/`, see [docs/DEMO.md](docs/DEMO.md)) calls `fetch` only for its own sample file and for the made-up Apps Script address, which `src/demo/backend.js` answers inside the browser; it is left out of the normal build. A driver's GPS position is used on the phone and is never sent anywhere. The uploaded file is parsed in the browser. The parsed week (households, diet notes, last names), drivers (names, phones) and assignments are saved in **this browser's localStorage** (`src/store/local.js`) so the app reopens where it was; they are never sent anywhere, and Settings → Clear all data removes them. Saved complexes/pins contain street addresses, building pins and unit *rules*, never names. Printed sheets carry no household names or phone numbers. The activated new-families list (street, unit, town, the route/day staff told the family; no names) is in localStorage too. The driver link carries each stop's language and the welcome-packet flag in its #fragment, which browsers never send to the web host; check-in taps don't include them.
 
 Driver links contain street addresses or building coordinates (never units or names). Google receives those when a driver opens the link, the same as typing the address into Maps.
 
@@ -67,6 +68,8 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # unit tests (Vitest)
 npm run build      # production build in dist/
+npm run dev:demo   # the demo (made-up week, pretend Google Sheet, guided tour); see docs/DEMO.md
+npm run build:demo # the demo as static files in dist-demo/
 node scripts/make-sample.mjs   # regenerate the fake sample data
 npm run walkthrough:shots      # retake walkthrough screenshots (needs `npm run dev` running + Google Chrome)
 ```
@@ -80,6 +83,8 @@ Try it with **"Try it with made-up sample data"** on the upload page, or upload 
 **Vercel:** import the repo; framework "Vite", build `npm run build`, output `dist`.
 
 `vite.config.js` uses `base: './'` so the build works from any sub-path.
+
+**The demo** is a separate static site: `npm run build:demo` and host `dist-demo/` at its own address (or a sub-folder), so testers never land on the real app. It is not part of the Pages workflow.
 
 ## How it's organized
 
@@ -120,7 +125,9 @@ src/
                       routesCard.js (Make routes / Keep last week's routes, change summary), routeMemory.js (saves the memory),
                       columnsView.js (new file layouts), search.js, warnings.js, combobox.js (driver picker),
                       print.js + sheet.js (paper), fileLoad.js, map setup dialogs; dom.js has html`` (auto-escaping)
-  styles/             tokens.css (colors, light/dark), app.css, print.css, live.css
+  styles/             tokens.css (colors, light/dark), app.css, print.css, live.css, tour.css
+  demo/               the demo build only (npm run build:demo): pretend TABLE backend running Code.gs in the browser,
+                      demo bar, delivery simulator, tours, sample photos. ui/tour.js is the guided-tour engine
   driver/             driver.html: the driver app. main.js (screens, router), mapView.js (Leaflet map), outbox.js (routes, taps
                       and photos in IndexedDB on the phone), sync.js (sends the outbox), photo.js (shrinks photos), driver.css
 public/               driver.webmanifest, driver-sw.js (offline: app files and map tiles), driver-icon-*.png

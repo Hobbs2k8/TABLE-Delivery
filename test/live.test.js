@@ -220,8 +220,10 @@ describe('liveProgress', () => {
     expect(live([r], [tap('delivered', r.stops[0], 1, { week: '' })], { week: '2026-12-07' }).routes[0].done).toBe(1);
   });
 
-  it('uses the file’s driver when no saved driver is assigned', () => {
-    expect(live([route({ driver: '', fileDriver: 'Driver Ana' })], []).routes[0]).toMatchObject({ driver: 'Driver Ana', label: 'DA' });
+  it('shows the assigned driver, with the file’s driver only as a hint', () => {
+    // Same driver as This week shows: the file's driver column is only a hint, never the assigned driver.
+    expect(live([route({ driver: '', fileDriver: 'Driver Ana' })], []).routes[0]).toMatchObject({ driver: '', fileDriver: 'Driver Ana' });
+    expect(live([route({ driver: 'Ana Lopez', fileDriver: 'Driver Ana' })], []).routes[0]).toMatchObject({ driver: 'Ana Lopez', fileDriver: '', label: 'AL' });
   });
 });
 

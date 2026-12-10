@@ -7,7 +7,8 @@
 // every read is safe: a missing, damaged or older value gives the fallback.
 // Building pins, complexes and the address list stay in IndexedDB (store/db.js).
 
-const PREFIX = 'table.v1.';
+// The demo build (vite --mode demo) keeps its own keys, so it never touches a real coordinator's data.
+const PREFIX = import.meta.env.MODE === 'demo' ? 'table-demo.v1.' : 'table.v1.';
 export const KEYS = {
   week: 'week', // { fileName, uploadedAt, format, mapping, baseStops, skipped, pickups, fileHasRoutes, warnings, assignments, routesMadeAt }
   drivers: 'drivers', // [{ id, name, phone, notes, usualRoutes: ['01a'], usualDays: ['Tuesday'] }]
@@ -64,7 +65,8 @@ export function clearAll() {
   if (!s) return;
   const keys = [];
   for (let i = 0; i < s.length; i++) keys.push(s.key(i));
-  for (const k of keys) if (/^table\.v\d+\./.test(k)) s.removeItem(k);
+  const mine = import.meta.env.MODE === 'demo' ? /^table-demo\.v\d+\./ : /^table\.v\d+\./;
+  for (const k of keys) if (mine.test(k)) s.removeItem(k);
 }
 
 // ---- Typed helpers ----

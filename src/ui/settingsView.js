@@ -3,7 +3,7 @@
 
 import { state, recompute, hasWeek } from '../state.js';
 import { MAX_STOPS_PER_LINK } from '../lib/mapsLinks.js';
-import { setSetting } from '../store/db.js';
+import { setSetting, DB_NAME } from '../store/db.js';
 import { downloadBackup, restoreBackup } from '../store/backup.js';
 import { testConnection, status as syncStatus, enabled as syncEnabled } from '../store/sync.js';
 import * as local from '../store/local.js';
@@ -123,7 +123,7 @@ export function renderSettings(main, app) {
     if (!confirm('Clear all data from this browser? This removes the weekly file, drivers, assignments, building pins and the address list. Export a backup first if you need them.')) return;
     local.clearAll();
     await new Promise((resolve) => {
-      const req = indexedDB.deleteDatabase('table-route-sheets');
+      const req = indexedDB.deleteDatabase(DB_NAME);
       req.onsuccess = req.onerror = req.onblocked = resolve;
     });
     location.reload();
