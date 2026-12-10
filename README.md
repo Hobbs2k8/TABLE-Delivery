@@ -161,6 +161,14 @@ A stop resolves to `place.kind` = `building` | `pin` | `address`, and `place.sta
 
 ### Checking a real workbook
 
+[docs/INPUT-FORMAT.md](docs/INPUT-FORMAT.md) lists exactly what the app expects from TABLE's workbook, how that compares with TABLE's real file, and what happens if TABLE changes the layout. Run this on each new week's file before relying on it. It checks the tabs and columns the app needs, and that every route tab's totals line, the HOUSEHOLDS and ALLCOUNTS tabs, and what the app read agree. It prints counts only:
+
+```bash
+node scripts/reconcile.mjs "2026_Current Numbers 11.9.xlsx"
+```
+
+`public/table-sample-workbook.xlsx` is a made-up week in the same layout. Rebuild it with `node scripts/make-sample-workbook.mjs`. `test/tableSample.test.js` reads it back and bends the layout.
+
 ```bash
 node scripts/spot-check.mjs "2026_Current Numbers 11.9.xlsx" "Route 01a,Route 13b,Route 23b"
 ```

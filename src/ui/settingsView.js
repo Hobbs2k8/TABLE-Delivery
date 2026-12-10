@@ -62,7 +62,7 @@ export function renderSettings(main, app) {
         </select>`,
       )}
 
-      ${section('Sample data', 'Made-up files for trying the app.', html`<div class="row"><button class="btn" data-sample="table-master-sample.xlsx">TABLE workbook</button><button class="btn" data-sample="sample-week.csv">Routific export</button></div>`)}
+      ${section('Sample data', 'Made-up files for trying the app.', html`<div class="row"><button class="btn" data-sample="table-sample-workbook.xlsx">TABLE workbook</button><button class="btn" data-sample="table-master-sample.xlsx">Unrouted list</button><button class="btn" data-sample="sample-week.csv">Routific export</button></div>`)}
 
       ${section('Clear all data', 'Removes the weekly file, drivers, assignments, preferences, building pins and the address list from this browser.', html`<button class="btn btn-danger" data-clear>Clear all data</button>`)}
 
