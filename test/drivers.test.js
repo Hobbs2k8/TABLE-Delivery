@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { prefill, swap, promote, isUsual, doubleBooked, routeStatus, parseRouteCodes, driverMessage, deliveryDate, usualDriverOf } from '../src/lib/drivers.js';
+import { prefill, swap, promote, isUsual, doubleBooked, routeStatus, parseRouteCodes, driverMessage, deliveryDate, usualDriverOf, likeness, bestLikeness, MATCH_SHARE } from '../src/lib/drivers.js';
 import * as local from '../src/store/local.js';
 
 const route = (name, day, extra = {}) => ({ id: `${day}|${name}`, name, day, title: name, households: 3, bags: 7, hasBags: true, links: [{ label: 'All stops: stops 1–3', url: 'https://maps/x' }], problems: 0, ...extra });
@@ -47,6 +47,65 @@ describe('preferences', () => {
     expect(parseRouteCodes('route 1B')).toEqual(['01b']);
     expect(parseRouteCodes('1b 4')).toEqual(['01b', '04']);
     expect(parseRouteCodes('')).toEqual([]);
+  });
+});
+
+describe('matching drivers to routes by last week’s stops', () => {
+  const doors = (p, n) => Array.from({ length: n }, (_, i) => `${p}${i}#`);
+  // This week TABLE renamed everything: no usual code matches.
+  const tueA = route('31a-New', 'Tuesday', { doors: doors('A', 10) });
+  const tueB = route('32a-New', 'Tuesday', { doors: [...doors('B', 4), ...doors('Z', 6)] });
+  const wedC = route('41a-New', 'Wednesday', { doors: doors('C', 8) });
+  const ana = drv('a', 'Ana Ruiz', ['01a']);
+  const ben = drv('b', 'Ben Ode', ['02a'], ['Tuesday']);
+  const cy = drv('c', 'Cy Park', ['05a']);
+  const profiles = new Map([
+    ['a', { week: '2026-11-30', routes: [{ name: '01a', day: 'Tuesday', doors: [...doors('A', 8), 'X1#', 'X2#'] }] }],
+    ['b', { week: '2026-11-30', routes: [{ name: '02a', day: 'Tuesday', doors: doors('B', 10) }] }],
+    ['c', { week: '2026-11-23', routes: [{ name: '05a', day: 'Wednesday', doors: doors('C', 8) }] }],
+  ]);
+
+  it('likeness counts shared doors on a day the driver drives', () => {
+    expect(likeness(tueA, ana, profiles.get('a'))).toEqual({ shared: 8, total: 10, ratio: 0.8, name: '01a', week: '2026-11-30' });
+    expect(likeness(wedC, ben, profiles.get('c'))).toBeNull(); // Ben only drives Tuesdays
+    expect(likeness(tueA, ana, null)).toBeNull();
+    expect(bestLikeness(tueB, [ana, ben, cy], profiles)).toMatchObject({ driver: ben, shared: 4, total: 10 });
+  });
+
+  it('fills a route most like a driver’s last one when no usual code matches', () => {
+    expect(prefill([tueA, tueB, wedC], [ana, ben, cy], { profiles })).toEqual({
+      'Tuesday|31a-New': 'a', // 8 of 10 the same
+      'Tuesday|32a-New': null, // Ben shares only 4 of 10: below MATCH_SHARE, left for the picker
+      'Wednesday|41a-New': 'c',
+    });
+    expect(MATCH_SHARE).toBe(0.5);
+  });
+
+  it('a usual route code still wins, and a driver with a matching usual route is not moved', () => {
+    const r01a = route('01a-Renamed area', 'Tuesday', { doors: doors('Q', 5) });
+    const out = prefill([tueA, r01a], [ana, ben], { profiles });
+    expect(out).toEqual({ 'Tuesday|31a-New': null, 'Tuesday|01a-Renamed area': 'a' });
+  });
+
+  it('never fills a route that already has a driver, or a driver twice the same day', () => {
+    const tueA2 = route('33a-New', 'Tuesday', { doors: doors('A', 9) });
+    // Ana is the best match for both Tuesday routes: she gets one.
+    const both = prefill([tueA, tueA2], [ana], { profiles });
+    expect(Object.values(both).filter((d) => d === 'a')).toHaveLength(1);
+    // Ana already has a Tuesday route this week (set by hand): no second one.
+    const busy = route('34a-Other', 'Tuesday', { doors: ['Q#'] });
+    expect(prefill([tueA], [ana], { profiles, allRoutes: [tueA, busy], assigned: { [busy.id]: 'a' } })).toEqual({ 'Tuesday|31a-New': null });
+  });
+
+  it('drivers with no usual route are only suggested, not filled (week-only choices don’t carry over)', () => {
+    const sub = drv('s', 'Sub Driver');
+    const p = new Map([['s', profiles.get('a')]]);
+    expect(prefill([tueA], [sub], { profiles: p })).toEqual({ 'Tuesday|31a-New': null });
+    expect(bestLikeness(tueA, [sub], p)).toMatchObject({ driver: sub, shared: 8 });
+  });
+
+  it('without profiles prefill is exactly as before', () => {
+    expect(prefill([tueA, wedC], [ana, cy])).toEqual({ 'Tuesday|31a-New': null, 'Wednesday|41a-New': null });
   });
 });
 

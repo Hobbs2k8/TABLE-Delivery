@@ -273,6 +273,12 @@ details.more > summary::-webkit-details-marker { display: none; }
 .mr-missing { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; }
 .mr-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .mr-missing-list { margin-top: 8px !important; }
+.mr-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.mr-summary, .mr-flags { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; }
+.mr-changes { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.mr-flags { list-style: none; margin-bottom: 0; padding-left: 0; }
+.mr-flags li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 0; }
+.mr-flags .mr-actions { margin-top: 0; }
 .mr-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding-top: 4px; }
 .mr-rules > p, .mr-rules > fieldset, .mr-rules > .link-btn { grid-column: 1 / -1; font-size: 13px; }
 .mr-days { border: 1px solid var(--border); border-radius: var(--r); padding: 6px 10px; display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }

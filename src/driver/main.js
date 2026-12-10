@@ -59,16 +59,18 @@ const S = {
   lastNext: null,
 };
 
+// The demo build keeps its own keys, so it never touches a real driver's phone data.
+const KEY_PREFIX = import.meta.env.MODE === 'demo' ? 'demo.' : '';
 function load(key, fallback) {
   try {
-    return localStorage.getItem(key) || fallback;
+    return localStorage.getItem(KEY_PREFIX + key) || fallback;
   } catch {
     return fallback;
   }
 }
 function store(key, value) {
   try {
-    localStorage.setItem(key, value);
+    localStorage.setItem(KEY_PREFIX + key, value);
   } catch {
     /* blocked: the choice just isn't remembered */
   }
@@ -435,6 +437,7 @@ function sheetHtml() {
       <label class="d-btn big">Retake photo<input type="file" accept="image/*" capture="environment" data-photo hidden></label>`;
   } else if (hasSheet) {
     action = `<label class="d-btn primary big d-camera">Take delivery photo<input type="file" accept="image/*" capture="environment" data-photo hidden></label>
+      ${import.meta.env.MODE === 'demo' ? '<button class="d-btn big" data-act="demo-photo">Use a sample photo (demo)</button>' : ''}
       <button class="d-link" data-act="deliver-nophoto">Delivered without a photo</button>`;
   } else {
     action = `<button class="d-btn primary big" data-act="deliver-nophoto">Mark delivered</button>
@@ -702,6 +705,9 @@ app.addEventListener('click', async (ev) => {
     S.installEvent?.prompt();
     S.installEvent = null;
     paint();
+  } else if (act === 'demo-photo' && import.meta.env.MODE === 'demo') {
+    const file = await globalThis.tableDemo?.samplePhotoFile?.();
+    if (file) usePhoto(file, false);
   } else if (act === 'remove-route') {
     const r = S.routes.find((x) => x.key === t.dataset.key);
     if (r && confirm(`Remove ${r.payload.r} from this phone? Taps not yet sent to TABLE are kept and still send.`)) {
@@ -729,9 +735,13 @@ app.addEventListener('change', async (ev) => {
   const input = ev.target.closest('[data-photo], [data-extra-photo]');
   const file = input?.files?.[0];
   if (!file) return;
-  const extra = 'extraPhoto' in input.dataset;
-  const stop = S.stops.find((x) => x.number === S.sheet);
   input.value = '';
+  usePhoto(file, 'extraPhoto' in input.dataset);
+});
+
+/** A photo the driver just took: the delivery photo to preview, or an extra photo sent straight away. */
+async function usePhoto(file, extra) {
+  const stop = S.stops.find((x) => x.number === S.sheet);
   if (!stop) return;
   S.preparing = true;
   paintSheet();
@@ -749,7 +759,7 @@ app.addEventListener('change', async (ev) => {
     S.preparing = false;
     paintSheet();
   }
-});
+}
 
 window.addEventListener('hashchange', show);
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -780,7 +790,8 @@ async function boot() {
 
 /** Keep the app itself on the phone so it opens with no signal (see public/driver-sw.js). */
 async function registerOffline() {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  // The demo skips offline mode: its pages change often and it shares nothing with a real driver's phone.
+  if (!import.meta.env.PROD || import.meta.env.MODE === 'demo' || !('serviceWorker' in navigator)) return;
   try {
     const reg = await navigator.serviceWorker.register('./driver-sw.js');
     await navigator.serviceWorker.ready;
@@ -791,4 +802,13 @@ async function registerOffline() {
   }
 }
 
-boot();
+if (import.meta.env.MODE === 'demo') {
+  // Demo build only: a pretend TABLE sheet, a pretend GPS that follows the route, sample photos, the tour.
+  globalThis.tableDemoDriver = { state: () => S, usePhoto: (file, extra) => usePhoto(file, extra) };
+  import('../demo/driver.js').then((demo) => {
+    demo.beforeBoot();
+    boot().then(() => demo.afterBoot());
+  });
+} else {
+  boot();
+}

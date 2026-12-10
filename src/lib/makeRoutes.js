@@ -90,6 +90,16 @@ export function routeArea(stops) {
   return top[1] && top[1].n >= stops.length / 4 ? `${top[0].city}, ${top[1].city}` : top[0].city;
 }
 
+/** Where a route sits around TABLE, clockwise from north (radians), from the middle of its stops. */
+export function routeAngle(stops, depot, lookups) {
+  const pts = stops.map((s) => pointOf(s, lookups)).filter(Boolean);
+  if (!pts.length) return 0;
+  const lat = pts.reduce((n, p) => n + p.lat, 0) / pts.length;
+  const lng = pts.reduce((n, p) => n + p.lng, 0) / pts.length;
+  const a = Math.atan2((lng - depot.lng) * Math.cos((depot.lat * Math.PI) / 180), lat - depot.lat);
+  return (a + 2 * Math.PI) % (2 * Math.PI);
+}
+
 /**
  * Turn the search results into route assignments for every routed household.
  * Routes for each day are numbered clockwise around TABLE, so neighbors get
@@ -104,14 +114,7 @@ export function assignmentsFrom(groups, results, rules, lookups) {
   const dayless = made.filter((r) => !r.day);
   if (dayless.length && rules.days.length) assignDays(dayless, rules.days, made.filter((r) => r.day));
 
-  const depot = rules.depot;
-  const angle = (route) => {
-    const pts = route.stops.map((s) => pointOf(s, lookups));
-    const lat = pts.reduce((n, p) => n + p.lat, 0) / pts.length;
-    const lng = pts.reduce((n, p) => n + p.lng, 0) / pts.length;
-    const a = Math.atan2((lng - depot.lng) * Math.cos((depot.lat * Math.PI) / 180), lat - depot.lat);
-    return (a + 2 * Math.PI) % (2 * Math.PI);
-  };
+  const angle = (route) => routeAngle(route.stops, rules.depot, lookups);
   const byDay = new Map();
   for (const r of made) {
     if (!byDay.has(r.day)) byDay.set(r.day, []);

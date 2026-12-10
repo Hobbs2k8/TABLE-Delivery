@@ -1,21 +1,23 @@
 // Backup file: one JSON file with everything this app keeps between weeks:
 // drivers (names, phones, notes, usual routes and days), this week's driver
-// assignments, preferences, building complexes, house pins and the address
-// list. It never contains the weekly file or household names. Phones and
+// assignments, preferences, building complexes, house pins, the address
+// list and the route memory (past weeks' routes by door, lib/stableRoutes.js). It never contains the weekly file or household names. Phones and
 // addresses are in it, so keep it somewhere private (TABLE's shared drive).
 
 import { list, listAll, putMany, setSetting, getSetting, SCHEMA_VERSION } from './db.js';
 import * as local from './local.js';
+import { MEMORY_SETTING, mergeMemory } from '../lib/stableRoutes.js';
 
 export const BACKUP_KIND = 'table-route-sheets-backup';
 
 export async function makeBackup() {
-  const [complexes, pins, addresses, perLink, routeRules] = await Promise.all([
+  const [complexes, pins, addresses, perLink, routeRules, routeMemory] = await Promise.all([
     list('complexes').catch(() => []),
     list('pins').catch(() => []),
     list('addresses').catch(() => []),
     getSetting('perLink', null).catch(() => null),
     getSetting('routeRules', null).catch(() => null),
+    getSetting(MEMORY_SETTING, null).catch(() => null),
   ]);
   return {
     kind: BACKUP_KIND,
@@ -28,6 +30,7 @@ export async function makeBackup() {
     complexes,
     pins,
     addresses,
+    routeMemory: mergeMemory(null, routeMemory), // door keys and driver ids only, no names
   };
 }
 
@@ -77,6 +80,13 @@ export async function restoreBackup(data) {
     if (fresh.length) await putMany('addresses', fresh);
     addresses = fresh.length;
   }
+  // Route memory: both computers' weeks, the most recently saved copy of each file wins.
+  let routeWeeks = 0;
+  if (data.routeMemory && Array.isArray(data.routeMemory.entries)) {
+    const merged = mergeMemory(await getSetting(MEMORY_SETTING, null).catch(() => null), data.routeMemory);
+    await setSetting(MEMORY_SETTING, merged).catch(() => {});
+    routeWeeks = new Set(merged.entries.map((e) => e.week)).size;
+  }
   let drivers = 0;
   if (Array.isArray(data.drivers)) {
     const incoming = data.drivers.filter((d) => d && typeof d.id === 'string');
@@ -101,7 +111,7 @@ export async function restoreBackup(data) {
     if (data.preferences.perLink) await setSetting('perLink', data.preferences.perLink).catch(() => {});
     if (data.preferences.routeRules) await setSetting('routeRules', data.preferences.routeRules).catch(() => {});
   }
-  return { complexes: newComplexes.length, pins: newPins.length, addresses, drivers };
+  return { complexes: newComplexes.length, pins: newPins.length, addresses, drivers, routeWeeks };
 }
 
 export async function downloadBackup() {

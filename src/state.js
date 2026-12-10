@@ -8,10 +8,11 @@ import { buildRoutes, unroutedStops } from './lib/routes.js';
 import { splitRouteLinks, destinationFor } from './lib/mapsLinks.js';
 import { findIssues } from './lib/issues.js';
 import { DEFAULT_RULES, estimateMinutes } from './lib/makeRoutes.js';
-import { checkWeek, doorPins } from './lib/addressBook.js';
+import { checkWeek, doorPins, doorKey } from './lib/addressBook.js';
 import { weekOf } from './lib/checkin.js';
 import { prefill, routeStatus, doubleBooked } from './lib/drivers.js';
 import { matchStops, noteWeek, isFlagged } from './lib/newFamilies.js';
+import { driverProfiles, deliveryWeek, entryKey, emptyMemory } from './lib/stableRoutes.js';
 import * as local from './store/local.js';
 
 export const state = {
@@ -42,6 +43,8 @@ export const state = {
   drivers: [],
   weekAssign: { weekId: '', byRoute: {} }, // this week only
   families: { flagWeeks: 1, list: [] }, // activated new families (lib/newFamilies.js), flagged on their first deliveries
+  routeMemory: emptyMemory(), // past weeks' routes by door, no names (lib/stableRoutes.js; IndexedDB settings)
+  profiles: new Map(), // driverId -> what they drove last (from routeMemory)
   // ---- UI ----
   day: 'all',
   selected: new Set(), // route ids
@@ -61,6 +64,8 @@ export const hasWeek = () => state.baseStops.length > 0;
 // The week is the file: loading the same file again (a corrected export) keeps
 // this week's driver changes; a different file starts from usual routes.
 export const weekId = () => state.fileName || '';
+/** This file's place in the route memory: its delivery week + file name. */
+export const memoryKey = () => (hasWeek() ? entryKey(deliveryWeek(state.uploadedAt), state.fileName) : '');
 
 /** Re-run everything after the file, complexes, pins, routes, drivers or settings change. */
 export function recompute() {
@@ -72,13 +77,15 @@ export function recompute() {
   state.fresh = state.stops.filter((s) => freshIds.has(s.id));
   state.freshToSave = week.toSave;
 
-  const built = buildRoutes(state.stops).map((r) => ({ ...r, fileDriver: r.driver }));
+  const built = buildRoutes(state.stops).map((r) => ({ ...r, fileDriver: r.driver, doors: r.stops.map(doorKey) }));
+  state.profiles = driverProfiles(state.routeMemory, memoryKey());
   // A route this week hasn't decided on yet (new file, or just made) starts
   // from its usual driver. Once set, even to "no driver", this week's choice stands.
   if (weekId() && state.weekAssign.weekId !== weekId()) state.weekAssign = { weekId: weekId(), byRoute: {} };
   const undecided = built.filter((r) => !(r.id in state.weekAssign.byRoute));
   if (undecided.length && weekId()) {
-    state.weekAssign = { ...state.weekAssign, byRoute: { ...state.weekAssign.byRoute, ...prefill(undecided, state.drivers) } };
+    const filled = prefill(undecided, state.drivers, { profiles: state.profiles, allRoutes: built, assigned: state.weekAssign.byRoute });
+    state.weekAssign = { ...state.weekAssign, byRoute: { ...state.weekAssign.byRoute, ...filled } };
     local.saveAssignments(state.weekAssign);
   }
   const byId = new Map(state.drivers.map((d) => [d.id, d]));
